@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Sona Knockout: every sound is made here, uncompressed, at 48,000 samples a second in
+// Combat Man: every sound is made here, uncompressed, at 48,000 samples a second in
 // 24-bit stereo. The Linux app saves them as WAV files; Windows and Android play them with
 // Web Audio. Nothing is squeezed into MP3 or OGG.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3). All sounds and tunes are original.

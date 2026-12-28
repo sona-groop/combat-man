@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
-# Sona Knockout: makes the game's recorded fight sounds (www/sounds/*.wav) from real recordings
+# Combat Man: makes the game's recorded fight sounds (www/sounds/*.wav) from real recordings
 # by Joseph Sardin at BigSoundBank.com, which are CC0 (public domain). It downloads each original
 # WAV, checks its fingerprint, cuts out the hit, and writes uncompressed 24-bit, 48,000 Hz stereo WAV.
 #   nix-shell -p "python3.withPackages(p: [p.numpy p.scipy p.soundfile])" --run "python3 scripts/make-recordings.py"

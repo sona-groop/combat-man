@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Sona Knockout. Copyright (C) 2026 Carol and Josh (jhdrummer3). */
+/* Combat Man. Copyright (C) 2026 Carol and Josh (jhdrummer3). */
 :root { --bg: #f7f2f2; --fg: #221315; --card: #fff; --line: #9b1c1c; --focus: #fbe9e9; --ring: #1d4ed8; --soft: #5a3f42; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

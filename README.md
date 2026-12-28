@@ -1,4 +1,6 @@
-# Sona Knockout
+# Combat Man
+
+Called Sona Knockout before version 1.4.0. Your saved career, settings and voices are kept.
 
 A boxing career, from your first amateur bout to a world title. Fight in real time by
 sound, train in the gym between fights, buy gear, and hear every fight called by AI
@@ -110,11 +112,11 @@ players see the ring, both boxers, health and stamina bars, and the round clock.
 
 ## Install
 
-- **Windows:** `SonaKnockout-Setup.exe`, or unzip `SonaKnockout-Windows.zip` and run `SonaKnockout.exe`.
-- **Android:** `SonaKnockout.apk`.
-- **Linux:** download `SonaKnockout-Linux-Installer.sh` and run `bash SonaKnockout-Linux-Installer.sh`.
+- **Windows:** `CombatMan-Setup.exe`, or unzip `CombatMan-Windows.zip` and run `CombatMan.exe`.
+- **Android:** `CombatMan.apk`.
+- **Linux:** download `CombatMan-Linux-Installer.sh` and run `bash CombatMan-Linux-Installer.sh`.
   It works on Arch, Debian, Ubuntu, Fedora and NixOS (Sona). Or unpack
-  `SonaKnockout-Linux.tar.gz` and run `sona-knockout` inside it.
+  `CombatMan-Linux.tar.gz` and run `combat-man` inside it.
 
 ## For developers
 

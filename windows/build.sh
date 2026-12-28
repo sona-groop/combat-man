@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Build the Windows version on Linux:
 #   nix-shell -p curl unzip zip nsis librsvg imagemagick --run windows/build.sh
-# Makes windows/build/SonaKnockout-Setup.exe and SonaKnockout-Windows.zip, with the
+# Makes windows/build/CombatMan-Setup.exe and CombatMan-Windows.zip, with the
 # Piper voice engine inside. The announcer voices are downloaded by the game the first time.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,23 +14,23 @@ PIPER_ZIP=piper_windows_amd64.zip
 PIPER_URL=https://github.com/rhasspy/piper/releases/download/2023.11.14-2/$PIPER_ZIP
 PIPER_SUM=f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea
 VERSION=$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' app/package.json)
-mkdir -p cache; rm -rf build; mkdir -p build/SonaKnockout
+mkdir -p cache; rm -rf build; mkdir -p build/CombatMan
 [ -f cache/$ZIP ] || { curl -fL --retry 3 -o cache/$ZIP.part $URL/$ZIP; mv cache/$ZIP.part cache/$ZIP; }
 curl -fsSL -o cache/SHASUMS256.txt $URL/SHASUMS256.txt
 (cd cache && grep -F "*$ZIP" SHASUMS256.txt | sha256sum -c -)
 [ -f cache/$PIPER_ZIP ] || { curl -fL --retry 3 -o cache/$PIPER_ZIP.part $PIPER_URL; mv cache/$PIPER_ZIP.part cache/$PIPER_ZIP; }
 echo "$PIPER_SUM  cache/$PIPER_ZIP" | sha256sum -c -
-D=build/SonaKnockout
+D=build/CombatMan
 unzip -q cache/$ZIP -d $D
-mv $D/electron.exe $D/SonaKnockout.exe
+mv $D/electron.exe $D/CombatMan.exe
 mv $D/LICENSE $D/LICENSE.electron.txt
 rm -f $D/resources/default_app.asar
-cp ../LICENSE $D/LICENSE-SONA-KNOCKOUT.txt
+cp ../LICENSE $D/LICENSE-COMBAT-MAN.txt
 unzip -q cache/$PIPER_ZIP -d $D/resources
 cp -r app $D/resources/app
 cp -rL ../www $D/resources/app/www
-rsvg-convert -w 256 -h 256 ../data/org.sona.Knockout.svg -o build/icon.png
+rsvg-convert -w 256 -h 256 ../data/org.sona.CombatMan.svg -o build/icon.png
 magick build/icon.png -define icon:auto-resize=256,64,48,32,16 $D/resources/app/icon.ico
-(cd build && zip -qr9 SonaKnockout-Windows.zip SonaKnockout)
-makensis -V2 -DSRC=build/SonaKnockout -DOUT=build/SonaKnockout-Setup.exe -DVERSION=$VERSION -NOCD installer.nsi
+(cd build && zip -qr9 CombatMan-Windows.zip CombatMan)
+makensis -V2 -DSRC=build/CombatMan -DOUT=build/CombatMan-Setup.exe -DVERSION=$VERSION -NOCD installer.nsi
 ls -l build

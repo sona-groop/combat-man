@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Sona Knockout for Linux: GTK 3, run with GJS. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+// Combat Man for Linux: GTK 3, run with GJS. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // A boxing career with real-time fights by sound, a gym, a shop and AI announcers, for blind and
 // sighted players. The rules, sounds and pictures are shared with Windows and Android (in ../www).
 imports.gi.versions.Gtk = "3.0";
@@ -12,7 +12,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const APP_ID = "org.sona.Knockout";
+const APP_ID = "org.sona.CombatMan";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
 const WWW = GLib.getenv("BP_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
 const SILENT = !!GLib.getenv("BP_SILENT");            // tests: no speech, no sound
@@ -23,6 +23,7 @@ const { KO, SK, KOD } = NS;
 const NAME = KO.NAME;
 
 // ---- Files -------------------------------------------------------------------------------------------
+// The game was called Sona Knockout before 1.4.0. Saves, voices and sounds stay in the sona-knockout folders.
 const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-knockout"]);
 const SAVE = GLib.build_filenamev([CONFIG_DIR, "save.json"]);
 const DATA_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), "sona-knockout"]);
@@ -174,7 +175,7 @@ class Sounds {
 }
 
 // ---- The announcers: Piper AI voices, one for each job in the booth ---------------------------------------------------------
-const session = new Soup.Session({ timeout: 60, user_agent: "SonaKnockout/" + KO.VERSION });
+const session = new Soup.Session({ timeout: 60, user_agent: "CombatMan/" + KO.VERSION });
 function download(url, path) {
   return new Promise((resolve, reject) => {
     const msg = Soup.Message.new("GET", url); if (!msg) { reject(new Error("bad address")); return; }
@@ -378,11 +379,11 @@ class Win {
     const make = this.button("_Start my career", () => { const n = e.get_text().trim() || "Kid Sona"; this.career = KO.newCareer(n, stance, (Date.now() & 0x7fffffff) || 1); this.persist(); this.sounds.play("bell"); this.homePage("Welcome to the fight game, " + n + ". Your first bout is on " + KO.CIRCUITS[0].name + "."); });
     make.get_style_context().add_class("main"); e.connect("activate", () => make.clicked());
     this.makeButton = make; this.nameEntry = e;
-    this.page("newboxer", "Your boxer", [this.label("Welcome to Sona Knockout! Make your boxer. You start on the amateur circuit and fight your way to a world title."), box,
+    this.page("newboxer", "Your boxer", [this.label("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."), box,
       this.choose("S_tance:", [["orthodox", "Orthodox: left hand forward"], ["southpaw", "Southpaw: right hand forward"]], stance, v => { stance = v; }),
       this.choose("_How hard:", Object.keys(KO.LEVELS).map(k => [k, KO.LEVELS[k].name]), this.S.level, v => { this.S.level = v; }),
       make, this.career ? this.button("_Back", () => this.homePage()) : null], e, this.career ? () => this.homePage() : null);
-    this.say("Welcome to Sona Knockout! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
+    this.say("Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
   }
   // ---- Home
   homePage(note) {

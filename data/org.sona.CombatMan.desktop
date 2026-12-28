@@ -1,10 +1,10 @@
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
 [Desktop Entry]
 Type=Application
-Name=Sona Knockout
+Name=Combat Man
 Comment=A boxing career with real-time fights by sound, a gym and AI announcers. Accessible for blind and sighted players.
-Exec=sona-knockout
-Icon=org.sona.Knockout
+Exec=combat-man
+Icon=org.sona.CombatMan
 Terminal=false
 Categories=Game;SportsGame;ActionGame;
 Keywords=boxing;fight;sports;game;audio game;accessible;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Sona Knockout: the heart of the game. Boxers, the career, the gym drills, the shop,
+// Combat Man: the heart of the game. Boxers, the career, the gym drills, the shop,
 // and every fight, punch by punch, with the announcers' words.
 // The Linux, Windows and Android apps all use this same file.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3). All boxers are made up.
@@ -11,8 +11,8 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.3.2";
-var NAME = "Sona Knockout";
+var VERSION = "1.4.0";
+var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
 function setDamage(x) { DMG = x; }

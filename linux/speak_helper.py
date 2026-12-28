@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
-# Sona Knockout: speaks for the Linux app with the voice chosen for all your apps
+# Combat Man: speaks for the Linux app with the voice chosen for all your apps
 # (app_voices.py: Speech Dispatcher, or eSpeak NG). Used for help messages, and
 # for the announcers when the Piper voices are not there.
 # It reads lines on standard input:
@@ -34,7 +34,7 @@ def done(ident):
 def tell_reader(text):
     """Hands TEXT to the running screen reader, as Sona's own programs do. True if it took it."""
     path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "sona-agent-speech.sock")
-    request = json.dumps({"kind": "alert", "text": text, "source": "Sona Knockout", "pids": []})
+    request = json.dumps({"kind": "alert", "text": text, "source": "Combat Man", "pids": []})
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as reader:
             reader.settimeout(1.5)

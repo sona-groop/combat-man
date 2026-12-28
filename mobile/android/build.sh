@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
-# Build Sona Knockout for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
-# Makes build/SonaKnockout.apk with the app from ../../www, signed with release.keystore.
+# Build Combat Man for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
+# Makes build/CombatMan.apk with the app from ../../www, signed with release.keystore.
 # Keep release.keystore and its password file safe (they are not in git):
 # phones only accept updates signed with the same key.
 set -euo pipefail
 cd "$(dirname "$0")"
 BT=$ANDROID_HOME/build-tools/35.0.0
 JAR=$ANDROID_HOME/platforms/android-35/android.jar
-VERSION_CODE=${VERSION_CODE:-6}
-VERSION_NAME=${VERSION_NAME:-1.3.2}
+VERSION_CODE=${VERSION_CODE:-7}
+VERSION_NAME=${VERSION_NAME:-1.4.0}
 rm -rf build && mkdir -p build/gen build/classes build/dex build/assets
 cp -rL ../../www build/assets/www
 "$BT/aapt2" compile --dir res -o build/res.zip
@@ -28,9 +28,9 @@ if [ ! -f release.keystore ]; then
   chmod 600 release.keystore.password
   keytool -genkeypair -keystore release.keystore -storepass "$PASS" -keypass "$PASS" \
     -alias sonaknockout -keyalg RSA -keysize 3072 -validity 10000 \
-    -dname "CN=Sona Knockout" >/dev/null 2>&1
+    -dname "CN=Combat Man" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks release.keystore --ks-key-alias sonaknockout \
-  --ks-pass file:release.keystore.password --out build/SonaKnockout.apk build/aligned.apk
-"$BT/apksigner" verify build/SonaKnockout.apk
-echo "Built build/SonaKnockout.apk"
+  --ks-pass file:release.keystore.password --out build/CombatMan.apk build/aligned.apk
+"$BT/apksigner" verify build/CombatMan.apk
+echo "Built build/CombatMan.apk"

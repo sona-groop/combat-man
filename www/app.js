@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Sona Knockout for Windows and Android (and a web browser, with the browser's voices).
+// Combat Man for Windows and Android (and a web browser, with the browser's voices).
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // The rules, sounds and pictures are the same files the Linux app uses.
 "use strict";
 const $ = id => document.getElementById(id);
-const KEY = "sonaknockout";
+const KEY = "sonaknockout";   // the save keeps the name from before 1.4.0 (Sona Knockout), so careers are kept
 
 // ---- The host: Windows (Electron) or Android give us the AI announcer voices -------------------------------
 const host = (() => {
@@ -199,12 +199,12 @@ function newBoxerPage() {
     homePage("Welcome to the fight game, " + name + ". Your first bout is on " + KO.CIRCUITS[0].name + ".");
   }, "main");
   input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); make.click(); } });
-  page("newboxer", "Your boxer", [para("Welcome to Sona Knockout! Make your boxer. You start on the amateur circuit and fight your way to a world title."),
+  page("newboxer", "Your boxer", [para("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."),
     el("div", { cls: "entry" }, [el("label", { for: id, text: "Your boxer's name" }), input]),
     choose("Stance", [["orthodox", "Orthodox: left hand forward"], ["southpaw", "Southpaw: right hand forward"]], stance, v => { stance = v; }),
     choose("How hard", Object.keys(KO.LEVELS).map(k => [k, KO.LEVELS[k].name]), S.level, v => { S.level = v; }),
     make, career ? btn("Back", homePage) : null], input, career ? homePage : null);
-  say("Welcome to Sona Knockout! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
+  say("Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
 }
 
 // ---- Home: the career ---------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.carolweeks.sonaknockout">
+    package="com.carolweeks.sonaknockout"><!-- the name from before 1.4.0 (Sona Knockout), so phones update it and keep the career -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

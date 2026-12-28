@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
-# Starts Sona Knockout from this folder (the Linux download from GitHub).
+# Starts Combat Man from this folder (the Linux download from GitHub).
 # If something it needs is missing, it first runs scripts/build-linux.sh, which
-# installs what is needed, adds the AI voice engine for the announcers, and adds Sona Knockout to the menu.
+# installs what is needed, adds the AI voice engine for the announcers, and adds Combat Man to the menu.
 HERE=$(cd "$(dirname "$0")" && pwd)
 ready() {
   command -v gjs >/dev/null 2>&1 &&
@@ -12,12 +12,12 @@ ready() {
 if ready; then exec gjs "$HERE/linux/main.js" "$@"; fi
 if [ -z "${SONA_STARTER_RAN:-}" ]; then
   SONA_STARTER_RAN=1; export SONA_STARTER_RAN
-  echo "Sona Knockout needs a few things first. Running the Linux installer."
+  echo "Combat Man needs a few things first. Running the Linux installer."
   bash "$HERE/scripts/build-linux.sh" || exit 1
-  for c in "$HOME/.local/bin/sona-knockout" "$HOME/.nix-profile/bin/sona-knockout"; do
+  for c in "$HOME/.local/bin/combat-man" "$HOME/.nix-profile/bin/combat-man"; do
     [ -x "$c" ] && exec "$c" "$@"
   done
   ready && exec gjs "$HERE/linux/main.js" "$@"
 fi
-echo "Sona Knockout could not start. Run: bash \"$HERE/scripts/build-linux.sh\"" >&2
+echo "Combat Man could not start. Run: bash \"$HERE/scripts/build-linux.sh\"" >&2
 exit 1

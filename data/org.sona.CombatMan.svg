@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <title>Sona Knockout</title>
+  <title>Combat Man</title>
   <rect x="8" y="8" width="240" height="240" rx="52" fill="#1a1a2e"/>
   <path d="M40 186 H216 M40 156 H216 M40 126 H216" stroke="#e63946" stroke-width="6"/>
   <path d="M92 70 C92 48 120 40 140 44 C170 50 188 70 186 100 C184 130 168 148 146 152 L104 152 C92 152 84 142 84 130 L84 104 C84 96 92 92 100 92 L100 80 C100 76 96 74 92 70 Z" fill="#e63946" stroke="#ffffff" stroke-width="5"/>
