@@ -31,9 +31,9 @@ const ROLES = [
 const PIPER_VOICES = [["en_US-ryan-high", "Ryan, United States"], ["en_US-joe-medium", "Joe, United States"], ["en_US-hfc_male-medium", "Hal, United States"], ["en_US-kristin-medium", "Kristin, United States"],
   ["en_US-lessac-medium", "Lessac, United States"], ["en_US-amy-medium", "Amy, United States"], ["en_US-hfc_female-medium", "Faith, United States"], ["en_GB-alan-medium", "Alan, England"],
   ["en_GB-northern_english_male-medium", "Northern English man"], ["en_GB-cori-high", "Cori, England"]];
-const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, announcers: true, piper: true, voices: {}, phoneVoices: {}, callRate: 1, rate: 1,
+const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, announcers: true, piper: true, voiceKind: "", arrows: false, voices: {}, phoneVoices: {}, callRate: 1, rate: 1,
   sounds: true, volume: 85, crowd: true, crowdVolume: 40, music: true, pictures: true, large: false, contrast: false };
-function fill(s) { s = s && typeof s === "object" ? s : {}; for (const k in DEFAULTS) if (!(k in s) || typeof s[k] !== typeof DEFAULTS[k]) s[k] = JSON.parse(JSON.stringify(DEFAULTS[k])); ROLES.forEach(r => { if (!s.voices[r.id]) s.voices[r.id] = r.voice; }); return s; }
+function fill(s) { s = s && typeof s === "object" ? s : {}; for (const k in DEFAULTS) if (!(k in s) || typeof s[k] !== typeof DEFAULTS[k]) s[k] = JSON.parse(JSON.stringify(DEFAULTS[k])); ROLES.forEach(r => { if (!s.voices[r.id]) s.voices[r.id] = r.voice; }); if (["piper", "reader", "system"].indexOf(s.voiceKind) < 0) s.voiceKind = s.piper === false || !window.AppHost ? "system" : "piper"; return s; }
 let S, career = null, firstRun = false;
 try { const raw = JSON.parse(localStorage.getItem(KEY)); S = fill(raw && raw.settings); career = KO.fixCareer(raw && raw.career); firstRun = !raw; } catch (e) { S = fill(null); firstRun = true; }
 if (firstRun) S.speech = !host.screenReader();
@@ -78,10 +78,22 @@ function say(text, urgent) {
   else if (window.speechSynthesis && !TEST) { if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = S.rate; u.lang = "en-US"; speechSynthesis.speak(u); }
 }
 function hush() { if (ANDROID && window.AppNative.stop) window.AppNative.stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); }
+let alt2 = false;
 const booth = (() => {
   const queue = []; let playing = false, token = 0, cur = null, curItem = null; const cache = new Map();
   const role = id => ROLES.find(r => r.id === id) || ROLES[0];
-  const usePiper = () => WINDOWS && S.piper;
+  const kind = () => S.voiceKind === "reader" ? "reader" : S.voiceKind === "piper" && WINDOWS ? "piper" : "system";
+  const usePiper = () => kind() === "piper";
+  // How long a line may take, at most. Nothing waits longer, so a voice that never says it finished cannot stop the fight.
+  const limit = (text, rate) => (2 + String(text).split(/\s+/).length * 0.5 / (rate || 1)) * 1000 + 4000;
+  const wait = (p, ms) => new Promise(res => { let fin = false; const id = setTimeout(() => { if (!fin) { fin = true; res("late"); } }, ms); p.then(v => { if (!fin) { fin = true; clearTimeout(id); res(v); } }, () => { if (!fin) { fin = true; clearTimeout(id); res("failed"); } }); });
+  // Your screen reader says it: the words go into a live region that NVDA, JAWS, Narrator and TalkBack read at once.
+  function reader(text, who) {
+    return new Promise(res => {
+      const box = $("announce"); alt2 = !alt2; box.textContent = text + (alt2 ? "" : " ");
+      setTimeout(res, TEST ? 15 : 600 + String(text).split(/\s+/).length * 60000 / (175 * 1.3 * S.callRate * role(who).rate));
+    });
+  }
   function synth(text, who) {
     const key = S.voices[who] + "|" + S.callRate + "|" + text;
     if (cache.has(key)) return cache.get(key);
@@ -102,14 +114,18 @@ const booth = (() => {
   async function pump() {
     if (playing) return; playing = true; const my = token;
     while (queue.length && my === token) {
-      const item = queue.shift(); curItem = item; status(item.text);
-      if (usePiper() && !TEST) {
-        if (queue[0]) synth(queue[0].text, queue[0].who).catch(() => {});
-        try {
-          const buf = await synth(item.text, item.who); if (my !== token) break;
-          await new Promise(res => { cur = playBuf(buf, Math.min(1, S.volume / 80), 0); if (!cur) return res(); cur.onended = res; });
-        } catch (e) { await system(item.text, item.who); }
-      } else await system(item.text, item.who);
+      const item = queue.shift(), lim = limit(item.text, S.callRate * role(item.who).rate); curItem = item;
+      if (kind() !== "reader") status(item.text);
+      try {
+        if (usePiper() && !TEST) {
+          if (queue[0]) synth(queue[0].text, queue[0].who).catch(() => {});
+          const buf = await wait(synth(item.text, item.who), 6000); if (my !== token) break;
+          if (buf && buf !== "late" && buf !== "failed") await wait(new Promise(res => { cur = playBuf(buf, Math.min(1, S.volume / 80), 0); if (!cur) return res(); cur.onended = res; }), lim);
+          else await wait(system(item.text, item.who), lim);
+        } else if (kind() === "reader") await wait(reader(item.text, item.who), lim);
+        else await wait(system(item.text, item.who), lim);
+      } catch (e) { console.log("announcer: " + e); }
+      if (cur) { try { cur.stop(); } catch (e) { /* done */ } cur = null; }
     }
     cur = null; playing = false;
   }
@@ -240,9 +256,12 @@ function startTutorial(after) {
 }
 function tick() {
   const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  if (fight) run(KO.fightTick(fight, dt, booth.busy()));
-  else if (drill) run(KO.drillTick(drill, dt, booth.busy()));
-  else if (tut) run(KO.tutorialTick(tut, dt, booth.busy()));
+  // An error must never stop the fight: it goes to the log, and the fight goes on.
+  try {
+    if (fight) run(KO.fightTick(fight, dt, booth.busy()));
+    else if (drill) run(KO.drillTick(drill, dt, booth.busy()));
+    else if (tut) run(KO.tutorialTick(tut, dt, booth.busy()));
+  } catch (e) { console.log("fight tick: " + (e && e.stack || e)); }
 }
 function run(evs) {
   for (const e of evs) {
@@ -316,7 +335,9 @@ async function settingsPage() {
     choose("How hard", Object.keys(KO.LEVELS).map(k => [k, KO.LEVELS[k].name]), S.level, v => { S.level = v; }),
     choose("Round length", [[60, "1 minute"], [120, "2 minutes"], [180, "3 minutes, like the pros"]], S.roundLen, v => { S.roundLen = +v; }),
     check("Announcers and the referee speak", S.announcers, v => { S.announcers = v; }),
-    WINDOWS ? check("Use the natural AI voices (Piper). They download the first time, 60 to 120 MB each.", S.piper, v => { S.piper = v; }) : null,
+    choose("Announcers' voice", (WINDOWS ? [["piper", "AI voices (Piper), a different voice for each job"]] : []).concat([["reader", "Your screen reader's voice"], ["system", ANDROID ? "The phone's voices" : "The computer's voices"]]), S.voiceKind,
+      v => { S.voiceKind = v; S.piper = v === "piper"; booth.stop(); booth.add(v === "reader" ? "Your screen reader now calls the fight." : v === "piper" ? "The AI voices now call the fight." : "These voices now call the fight.", "pbp"); }),
+    check("Fight with just the arrow keys: when a punch is coming they defend, otherwise they punch", S.arrows, v => { S.arrows = v; say(v ? "Arrows only. When a punch is coming: Left and Right slip, Down ducks or blocks, Up leans back. Otherwise: Up jab, Up twice an uppercut, Right a right hand, Left a left hook, Down a body shot." : "All the keys again.", true); }),
     ...voiceRows,
     choose("Announcers' speed", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Very fast"]], S.callRate, v => { S.callRate = +v; }),
     check("Sound effects", S.sounds, v => { S.sounds = v; }), choose("Sound volume", [[50, "Quiet"], [70, "Medium"], [85, "Loud"], [100, "Loudest"]], S.volume, v => { S.volume = +v; play("hit_head"); }),
@@ -347,6 +368,7 @@ document.addEventListener("keydown", ev => {
   if (pageId !== "fight" && pageId !== "drill" && pageId !== "tutorial") return;
   if (ev.repeat) { ev.preventDefault(); return; }
   if (tut && k === "r") { ev.preventDefault(); key("repeat"); return; }
+  if (S.arrows && /^Arrow(Up|Down|Left|Right)$/.test(k)) { ev.preventDefault(); const dir = k.slice(5).toLowerCase(); run(fight ? KO.fightArrow(fight, dir) : drill ? KO.drillArrow(drill, dir) : KO.tutorialArrow(tut, dir)); return; }
   if (k === " " || k === "Enter") { ev.preventDefault(); if (fight && fight.phase === "round" && k === " ") key("blockOn"); else key("space"); return; }
   const a = FIGHT_KEYS[k]; if (a) { ev.preventDefault(); key(a); }
 });
@@ -386,6 +408,21 @@ window.appSelfTest = async () => {
   await wait(1700); must(pageId === "gym", "back at the gym");
   career.money += 1000; shopPage(); [...document.querySelectorAll("main button")].find(b => /^Pro fight gloves/.test(b.textContent)).click();
   must(career.gear.indexOf("gloves") >= 0, "bought gloves");
+  // Arrows only: a fight with nothing but arrow key presses, through the real key handler.
+  S.arrows = true; startFight(Object.assign(KO.newOpponent(KO.makeRng(3), 25, {}), { circuit: 0 }), false, true); fight.roundLen = 8;
+  const press = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const dodge = { jab: "ArrowLeft", cross: "ArrowRight", hook: "ArrowDown", hook2: "ArrowDown", upper: "ArrowUp", body: "ArrowDown" };
+  let lastA = 0, thrown0 = fight.you.thrown;
+  for (let i = 0; i < 12000 && fight && !fight.over; i++) {
+    const f = fight;
+    if (f.phase !== "round" && f.phase !== "down") run(KO.fightTick(f, 0.5, false));
+    if (f.phase === "down" && f.down && f.down.mine) press("ArrowUp");
+    else if (f.attack && !f.you.def && f.attack.at - f.t < 0.3) press(dodge[f.attack.kind]);
+    else if (!f.attack && f.phase === "round" && f.t - lastA > 0.6) { lastA = f.t; press(["ArrowUp", "ArrowRight", "ArrowLeft", "ArrowDown"][i % 4]); }
+    await wait(10);
+  }
+  must(fight && fight.over && fight.you.thrown > thrown0 + 5, "a whole fight with just the arrows"); await wait(2700); S.arrows = false;
+  S.voiceKind = "reader"; booth.stop(); await wait(50); booth.add("He's down!", "pbp"); await wait(300); must($("announce").textContent.trim() === "He's down!", "the screen reader's voice gets the call");
   quickPage(); await settingsPage(); helpPage(); homePage();
   must(localStorage.getItem(KEY), "saved");
   return "OK " + KO.record(career);

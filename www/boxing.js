@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var NAME = "Sona Knockout";
 
 function makeRng(seed) {
@@ -140,6 +140,7 @@ function fightTick(f, dt, busy) {
   var ev = [];
   if (f.over) return ev;
   f.t += dt;
+  if (f.you.blockUntil && f.t > f.you.blockUntil) { f.you.block = false; f.you.blockUntil = 0; }
   if (f.phase === "down") return ev.concat(countTick(f, dt));
   if (f.phase !== "round") {
     if (busy) return ev;
@@ -603,6 +604,42 @@ function tutorialTick(x, dt, busy) {
 }
 function tutWord(k) { return k === "jab" || k === "cross" ? "a straight punch: slip it" : k === "upper" ? "an uppercut: lean back" : k === "body" ? "a body shot: block" : "a hook: duck"; }
 function tutRight(k, a) { return (k === "jab" || k === "cross") ? (a === "slipL" || a === "slipR" || a === "blockOn") : k === "upper" ? (a === "lean" || a === "blockOn") : k === "body" ? a === "blockOn" : (a === "duck" || a === "blockOn"); }
+// ---- Arrows only: fight with just the four arrow keys ----------------------------------------------------
+// When a punch is coming: Left and Right slip, Down ducks a hook or blocks a body shot, Up leans back.
+// Otherwise: Up jab (Up twice quickly: jab, then uppercut), Right right hand, Left left hook, Down body shot.
+// Too far away? You step in by yourself. Knocked down? Any arrow helps you up.
+var ARROW_OFFENSE = { up: "jab", right: "cross", left: "hook", down: "body" };
+var ARROW_DEFENSE = { up: "lean", right: "slipR", left: "slipL", down: "duck" };
+var ARROW_FITS = { up: ["jab", "upper", "lean", "forward"], right: ["cross", "hook2", "slipR"], left: ["hook", "slipL"], down: ["body", "duck", "blockOn", "back"] };
+function arrowFits(list, dir) { var ok = ARROW_FITS[dir] || []; for (var i = 0; i < (list || []).length; i++) if (ok.indexOf(list[i]) >= 0) return list[i]; return null; }
+function arrowPunch(x, dir) { var p = ARROW_OFFENSE[dir]; if (dir === "up" && x.t - (x.lastUp === undefined ? -9 : x.lastUp) < 0.35) p = "upper"; if (dir === "up") x.lastUp = x.t; return p; }
+function fightArrow(f, dir) {
+  if (f.over || !ARROW_OFFENSE[dir]) return [];
+  if (f.phase !== "round") return fightKey(f, "space");
+  var y = f.you;
+  if (f.attack || (f.feinting && f.t < f.feinting)) {
+    if (dir === "down" && f.attack && f.attack.kind === "body") { y.block = true; y.blockUntil = f.t + 0.7; return [sndEv("guard", 0, 0.4)]; }
+    return fightKey(f, ARROW_DEFENSE[dir]);
+  }
+  var p = arrowPunch(f, dir), ev = [];
+  if (f.L.distance && PUNCHES[p].reach < f.distance) ev = ev.concat(fightKey(f, "forward"));
+  return ev.concat(fightKey(f, p));
+}
+function drillArrow(d, dir) {
+  if (d.over || !ARROW_OFFENSE[dir]) return [];
+  if (d.phase === "intro" || d.id === "speedbag" || d.id === "heavybag") return drillKey(d, "space");
+  if (d.id === "rope") return dir === "left" || dir === "right" ? drillKey(d, dir === "left" ? "slipL" : "slipR") : [];
+  if (d.id === "mitts" && d.call) { var want = d.call[1]; return drillKey(d, /^(duck|slipL|slipR)$/.test(want) ? ARROW_DEFENSE[dir] : arrowPunch(d, dir)); }
+  return [];
+}
+function tutorialArrow(x, dir) {
+  if (x.over || !ARROW_OFFENSE[dir]) return [];
+  var s = TUTORIAL[x.step];
+  if (x.phase === "practice") { var att = x.practice.att; return tutorialKey(x, dir === "down" && att && att.kind === "body" ? "blockOn" : ARROW_DEFENSE[dir]); }
+  if (x.phase !== "wait") return tutorialKey(x, "space");
+  var a = x.stage === 1 ? arrowFits(s.then, dir) : arrowFits(s.want, dir);
+  return tutorialKey(x, a || (x.step === 0 ? "space" : ARROW_OFFENSE[dir]));
+}
 function tutorialKey(x, a) {
   var s = TUTORIAL[x.step], ev = [];
   if (x.over) return ev;
@@ -644,12 +681,15 @@ var HELP_TEXT = [
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
   "The tutorial on the home screen teaches every sound and key, step by step, with your trainer. It is offered before your first fight.",
+  "Fight with just the arrow keys: turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab, Up twice quickly a jab and an uppercut, Right a right hand, Left a left hook, and Down a body shot. If you are too far away, you step in by yourself, and when you are down, any arrow helps you up. It works in the gym and the tutorial too.",
+  "The announcers' voice, in Settings: the AI voices, a different one for each job; your screen reader's voice, so the calls come through Linda, NVDA, JAWS, Narrator or TalkBack; or the computer's own voice.",
   "Keys anywhere: F1 help, F2 app voice, F3 sounds, F4 crowd, Escape back. Every key also has a button."
 ].join("\n\n");
 
 return {
   VERSION: VERSION, NAME: NAME, LEVELS: LEVELS, STYLES: STYLES, CIRCUITS: CIRCUITS, GEAR: GEAR, PUNCHES: PUNCHES, DRILLS: DRILLS, HELP_TEXT: HELP_TEXT,
   makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
+  fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow,
   newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,
   newDrill: newDrill, drillStart: drillStart, drillTick: drillTick, drillKey: drillKey, drillButtons: drillButtons,
   TUTORIAL: TUTORIAL, newTutorial: newTutorial, tutorialStart: tutorialStart, tutorialTick: tutorialTick, tutorialKey: tutorialKey, tutorialButtons: tutorialButtons

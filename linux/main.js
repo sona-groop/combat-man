@@ -44,12 +44,13 @@ const ROLES = [
 const PIPER_VOICES = [["en_US-ryan-high", "Ryan, United States"], ["en_US-joe-medium", "Joe, United States"], ["en_US-hfc_male-medium", "Hal, United States"], ["en_US-kristin-medium", "Kristin, United States"],
   ["en_US-lessac-medium", "Lessac, United States"], ["en_US-amy-medium", "Amy, United States"], ["en_US-hfc_female-medium", "Faith, United States"], ["en_GB-alan-medium", "Alan, England"],
   ["en_GB-northern_english_male-medium", "Northern English man"], ["en_GB-cori-high", "Cori, England"]];
-const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, speakMenus: null, announcers: true, piper: true, voices: {}, callRate: 1, rate: 1,
+const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, speakMenus: null, announcers: true, piper: true, voiceKind: "", arrows: false, voices: {}, callRate: 1, rate: 1,
   sounds: true, volume: 85, crowd: true, crowdVolume: 40, music: true, pictures: true, large: false, contrast: false };
 function fill(s) {
   s = s && typeof s === "object" ? s : {};
   for (const k in DEFAULTS) if (!(k in s) || (typeof s[k] !== typeof DEFAULTS[k] && DEFAULTS[k] !== null)) s[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
   for (const r of ROLES) if (!s.voices[r.id]) s.voices[r.id] = r.voice;
+  if (["piper", "reader", "system"].indexOf(s.voiceKind) < 0) s.voiceKind = s.piper === false ? "system" : "piper";
   if (s.speakMenus === null) s.speakMenus = !screenReaderRunning();
   return s;
 }
@@ -74,6 +75,14 @@ class Speaker {
   }
   send(line) { if (!this.pipe) return; try { this.pipe.write_all(new TextEncoder().encode(line + "\n"), null); } catch (e) { this.pipe = null; } }
   say(text, urgent, rate) { this.send("SAY " + Math.round(175 * (rate || 1)) + " " + (urgent ? 1 : 0) + " " + String(text).replace(/\s+/g, " ")); }
+  // The screen reader says it (on Sona, Linda takes it from the agent speech socket). The helper falls back to the computer voice.
+  reader(text, rate) {
+    return new Promise(res => {
+      if (!this.pipe) { GLib.timeout_add(GLib.PRIORITY_DEFAULT, SILENT ? 10 : 400, () => { res(); return false; }); return; }
+      const id = String(this.next++); this.waiting[id] = res;
+      this.send("READER " + id + " " + Math.round(175 * (rate || 1)) + " " + String(text).replace(/\s+/g, " "));
+    });
+  }
   read(text, rate) {
     return new Promise(res => {
       if (!this.pipe) { GLib.timeout_add(GLib.PRIORITY_DEFAULT, SILENT ? 10 : 400, () => { res(); return false; }); return; }
@@ -101,12 +110,37 @@ class Sounds {
     return pb;
   }
   // pan: -1 left to 1 right, so you hear which side a punch comes from.
-  start(path, vol, done, pan) {
-    const pb = this.bin(path, vol); if (!pb) { if (done) done(); return null; }
-    if (pan) { const pano = Gst.ElementFactory.make("audiopanorama", null); if (pano) { pano.set_property("panorama", Math.max(-1, Math.min(1, pan))); pb.set_property("audio-filter", pano); } }
+  // Players are kept and used again. A new GStreamer player for every sound keeps its files open
+  // until JavaScript frees it; at the desktop's limit of 1024 open files the sounds and announcers
+  // failed, and the fight waited for them forever.
+  player() {
+    const idle = this.idle || (this.idle = []);
+    if (idle.length) return idle.pop();
+    const pb = Gst.ElementFactory.make("playbin", null); if (!pb) return null;
+    if (TEST_AUDIO) { const sink = Gst.ElementFactory.make("fakesink", null); sink.set_property("sync", true); pb.set_property("audio-sink", sink); }
+    const pano = Gst.ElementFactory.make("audiopanorama", null); if (pano) pb.set_property("audio-filter", pano);
+    const ent = { pb, pano, done: null };
     const bus = pb.get_bus(); bus.add_signal_watch();
-    bus.connect("message", (_b, msg) => { if (msg.type === Gst.MessageType.EOS || msg.type === Gst.MessageType.ERROR) { pb.set_state(Gst.State.NULL); bus.remove_signal_watch(); this.playing.delete(pb); if (done) done(); } });
-    this.playing.add(pb); pb.set_state(Gst.State.PLAYING);
+    bus.connect("message", (_b, msg) => { if (msg.type === Gst.MessageType.EOS || msg.type === Gst.MessageType.ERROR) this.halt(pb); });
+    pb._ent = ent; return ent;
+  }
+  // Stops a sound, says it is done, and puts its player back.
+  halt(pb) {
+    if (!pb || !pb._ent || !this.playing.has(pb)) return;
+    const ent = pb._ent, done = ent.done; ent.done = null;
+    pb.set_state(Gst.State.NULL); this.playing.delete(pb);
+    if (this.idle.length < 24) this.idle.push(ent);
+    if (done) done();
+  }
+  start(path, vol, done, pan) {
+    // At most 20 sounds at once: the oldest stops for a new one, so there are never more players than that.
+    if (this.playing.size >= 20) this.halt(this.playing.values().next().value);
+    const ent = this.player(); if (!ent) { if (done) done(); return null; }
+    const pb = ent.pb; ent.done = done || null;
+    pb.set_property("uri", GLib.filename_to_uri(path, null)); pb.set_property("volume", Math.max(0, Math.min(1.5, vol)));
+    if (ent.pano) ent.pano.set_property("panorama", Math.max(-1, Math.min(1, pan || 0)));
+    this.playing.add(pb);
+    if (pb.set_state(Gst.State.PLAYING) === Gst.StateChangeReturn.FAILURE) { this.halt(pb); return null; }
     return pb;
   }
   play(name, vol, pan) {
@@ -135,7 +169,7 @@ class Sounds {
     this.crowdBin.set_property("volume", vol);
   }
   stopCrowd() { if (this.crowdBin) { this.crowdBin.set_state(Gst.State.NULL); this.crowdBus.remove_signal_watch(); this.crowdBin = null; } }
-  stopAll() { for (const pb of this.playing) pb.set_state(Gst.State.NULL); this.playing.clear(); this.stopCrowd(); if (this.maker) this.maker.force_exit(); }
+  stopAll() { for (const pb of [...this.playing]) this.halt(pb); this.stopCrowd(); if (this.maker) this.maker.force_exit(); }
 }
 
 // ---- The announcers: Piper AI voices, one for each job in the booth ---------------------------------------------------------
@@ -165,11 +199,22 @@ function findPiper() {
   const onPath = GLib.find_program_in_path("piper"); if (onPath && isPiper(onPath)) return onPath;
   return null;
 }
+// The Piper engine of 2023 (the one downloaded for Arch, Debian, Ubuntu and Fedora) refuses voice
+// files that list two-letter sounds such as "aɪ", which newer voices (Joe, Hal) do. It gets a copy without them.
+function isOldPiper(path) { const dir = GLib.path_get_dirname(path); return ["libpiper_phonemize.so.1", "piper_phonemize.dll"].some(f => GLib.file_test(GLib.build_filenamev([dir, f]), GLib.FileTest.EXISTS)); }
+function oldConfig(model) {
+  const out = GLib.build_filenamev([VOICE_DIR, GLib.path_get_basename(model) + ".old.json"]);
+  if (GLib.file_test(out, GLib.FileTest.EXISTS)) return out;
+  const c = JSON.parse(readText(model + ".json")), m = c.phoneme_id_map || {};
+  for (const k of Object.keys(m)) if ([...k].length !== 1) delete m[k];
+  GLib.mkdir_with_parents(VOICE_DIR, 0o755); GLib.file_set_contents(out + ".part", JSON.stringify(c)); GLib.rename(out + ".part", out);
+  return out;
+}
 function voiceUrl(id) { const m = /^([a-z]{2})_([A-Z]{2})-(.+)-(x_low|low|medium|high)$/.exec(id || ""); return m ? "https://huggingface.co/rhasspy/piper-voices/resolve/main/" + m[1] + "/" + m[1] + "_" + m[2] + "/" + m[3] + "/" + m[4] + "/" + id + ".onnx" : null; }
 class Booth {
   constructor(win) { this.win = win; this.piper = SILENT ? null : findPiper(); this.queue = []; this.playing = false; this.token = 0; this.cur = null; this.getting = {}; this.made = new Map(); this.spoken = 0; }
   role(id) { return ROLES.find(r => r.id === id) || ROLES[0]; }
-  usePiper() { return !!this.piper && this.win.S.piper && !SILENT; }
+  usePiper() { return this.voiceKind() === "piper"; }
   model(voice) {
     const m = GLib.build_filenamev([VOICE_DIR, voice + ".onnx"]);
     if (GLib.file_test(m, GLib.FileTest.EXISTS) && GLib.file_test(m + ".json", GLib.FileTest.EXISTS)) return Promise.resolve(m);
@@ -190,7 +235,9 @@ class Booth {
     const p = this.model(voice).then(model => new Promise((res, rej) => {
       GLib.mkdir_with_parents(CALLS_DIR, 0o700);
       try {
-        const proc = Gio.Subprocess.new([this.piper, "--model", model, "--output_file", out + ".part.wav", "--length_scale", String(Math.round(1000 / rate) / 1000), "--sentence_silence", "0.15"],
+        const args = [this.piper, "--model", model, "--output_file", out + ".part.wav", "--length_scale", String(Math.round(1000 / rate) / 1000), "--sentence_silence", "0.15"];
+        if (isOldPiper(this.piper)) args.push("--config", oldConfig(model));
+        const proc = Gio.Subprocess.new(args,
           Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
         proc.communicate_utf8_async(String(text).replace(/\s+/g, " ") + "\n", null, (pr, r) => {
           try { pr.communicate_utf8_finish(r); } catch (e) { rej(e); return; }
@@ -207,31 +254,42 @@ class Booth {
   // Urgent lines (the referee's count, a knockdown) go first and cut off small talk; old small talk is dropped.
   add(text, who, urgent) {
     if (!this.win.S.announcers) { this.win.status(text); return; }
-    if (urgent) { this.queue = this.queue.filter(q => q.urgent); if (this.cur && this.curItem && !this.curItem.urgent) { try { this.cur.set_state(Gst.State.NULL); } catch (e) { /* done */ } const f = this.curDone; this.cur = null; if (f) f(); } this.queue.push({ text, who, urgent: true }); }
+    if (urgent) { this.queue = this.queue.filter(q => q.urgent); if (this.cur && this.curItem && !this.curItem.urgent) { const c = this.cur; this.cur = null; this.win.sounds.halt(c); } this.queue.push({ text, who, urgent: true }); }
     else { if (this.queue.length >= 3) { const i = this.queue.findIndex(q => !q.urgent); if (i >= 0) this.queue.splice(i, 1); } this.queue.push({ text, who }); }
     this.pump();
   }
   busy() { return this.playing || this.queue.length > 0; }
+  // How long a line may take to say, at most. Nothing ever waits longer than this, so a voice that
+  // never says it finished cannot stop the fight.
+  limit(text, rate) { return Math.round((2 + String(text).split(/\s+/).length * 0.5 / (rate || 1)) * 1000); }
+  wait(p, ms) { return new Promise(res => { let fin = false; const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { if (!fin) { fin = true; res("late"); } return false; }); p.then(v => { if (!fin) { fin = true; GLib.source_remove(id); res(v); } }, () => { if (!fin) { fin = true; GLib.source_remove(id); res("failed"); } }); }); }
   async pump() {
     if (this.playing) return; this.playing = true; const my = this.token;
     while (this.queue.length && my === this.token) {
       const item = this.queue.shift(); this.curItem = item; this.win.status(item.text);
+      const rate = this.win.S.callRate * this.role(item.who).rate, kind = this.voiceKind();
       let said = false;
-      if (this.usePiper()) {
-        if (this.queue[0]) this.synth(this.queue[0].text, this.queue[0].who).catch(() => {});
-        try {
-          const path = await this.synth(item.text, item.who);
+      try {
+        if (kind === "piper") {
+          if (this.queue[0]) this.synth(this.queue[0].text, this.queue[0].who).catch(() => {});
+          // A line not made yet (the first time, or while a voice downloads) is said by the computer voice instead of keeping the fight waiting.
+          const path = await this.wait(this.synth(item.text, item.who), 6000);
           if (my !== this.token) break;
-          await new Promise(res => { if (!this.win.sounds.ok) { res(); return; } this.curDone = res; this.cur = this.win.sounds.start(path, Math.min(1.2, this.win.S.volume / 75), res); if (!this.cur) res(); });
-          said = true;
-        } catch (e) { if (TEST_AUDIO) log("announcer fell back: " + e); }
-      }
-      if (!said && my === this.token) await this.win.speaker.read(item.text, this.win.S.callRate * this.role(item.who).rate);
+          if (typeof path === "string" && path !== "late" && path !== "failed") {
+            await this.wait(new Promise(res => { if (!this.win.sounds.ok) { res(); return; } this.cur = this.win.sounds.start(path, Math.min(1.2, this.win.S.volume / 75), res); if (!this.cur) res(); }), this.limit(item.text, rate) + 4000);
+            said = true;
+          } else if (TEST_AUDIO) log("announcer fell back: " + path);
+        } else if (kind === "reader") { await this.wait(this.win.speaker.reader(item.text, rate), this.limit(item.text, rate) + 4000); said = true; }
+        if (!said && my === this.token) await this.wait(this.win.speaker.read(item.text, rate), this.limit(item.text, rate) + 4000);
+      } catch (e) { log("announcer: " + e); }
+      if (this.cur) { const c = this.cur; this.cur = null; this.win.sounds.halt(c); }
       this.spoken++;
     }
     this.cur = null; this.playing = false;
   }
-  stop() { this.token++; this.queue.length = 0; if (this.cur) { try { this.cur.set_state(Gst.State.NULL); } catch (e) { /* done */ } } this.cur = null; this.playing = false; this.win.speaker.stop(); }
+  // "piper": the AI voices. "reader": your screen reader says the calls. "system": the computer's voice.
+  voiceKind() { const k = this.win.S.voiceKind; if (SILENT) return "system"; return k === "reader" ? "reader" : k === "system" || !this.piper ? "system" : "piper"; }
+  stop() { this.token++; this.queue.length = 0; if (this.cur) { const c = this.cur; this.cur = null; this.win.sounds.halt(c); } this.playing = false; this.win.speaker.stop(); }
 }
 
 // Cairo pen for the field picture.
@@ -410,10 +468,13 @@ class Win {
   tick() {
     if (!this.fight && !this.drill && !this.tut) { this.timer = 0; return false; }
     const now = GLib.get_monotonic_time(), dt = Math.min(0.1, (now - this.last) / 1e6); this.last = now;
-    if (this.fight) this.run(KO.fightTick(this.fight, dt, this.booth.busy())); else if (this.drill) this.run(KO.drillTick(this.drill, dt, this.booth.busy())); else this.run(KO.tutorialTick(this.tut, dt, this.booth.busy()));
+    // An error must never stop the fight's clock: it is written to the log, and the fight goes on.
+    try { if (this.fight) this.run(KO.fightTick(this.fight, dt, this.booth.busy())); else if (this.drill) this.run(KO.drillTick(this.drill, dt, this.booth.busy())); else this.run(KO.tutorialTick(this.tut, dt, this.booth.busy())); }
+    catch (e) { this.errors = (this.errors || 0) + 1; logError(e, "fight tick"); if (this.errors > 50) { this.timer = 0; this.say("Sorry, something went wrong. Your career is saved.", true); return false; } }
     return true;
   }
   run(evs) {
+    this.evCount = (this.evCount || 0) + (evs ? evs.length : 0);
     for (const e of evs) {
       if (e.sound) this.sounds.play(e.sound, e.vol, e.pan);
       if (e.tone !== undefined) this.sounds.tone(e.tone);
@@ -465,7 +526,8 @@ class Win {
     const piperNote = this.booth.piper ? null : this.label("The natural AI voices (Piper) are not installed, so your computer's voice calls the fight. Run the Linux installer again to add them.", "", true);
     this.page("settings", "Settings", [first, this.choose("_Round length:", [[60, "1 minute"], [120, "2 minutes"], [180, "3 minutes, like the pros"]], S.roundLen, v => { S.roundLen = +v; }),
       this.check("_Announcers and the referee speak", S.announcers, v => { S.announcers = v; }), piperNote,
-      this.check("Use the natural AI _voices (Piper). They download the first time, 60 to 120 MB each.", S.piper, v => { S.piper = v; })]
+      this.choose("Announcers' _voice:", [["piper", "AI voices (Piper), a different voice for each job"], ["reader", "Your screen reader's voice"], ["system", "The computer's voice"]], S.voiceKind, v => { S.voiceKind = v; S.piper = v === "piper"; this.booth.stop(); this.booth.add(v === "reader" ? "Your screen reader now calls the fight." : v === "system" ? "The computer's voice now calls the fight." : "The AI voices now call the fight.", "pbp"); }),
+      this.check("Fight with just the _arrow keys: when a punch is coming they defend, otherwise they punch", S.arrows, v => { S.arrows = v; this.say(v ? "Arrows only. When a punch is coming: Left and Right slip, Down ducks or blocks, Up leans back. Otherwise: Up jab, Up twice an uppercut, Right a right hand, Left a left hook, Down a body shot." : "All the keys again.", true); })]
       .concat(ROLES.map(r => this.choose(r.name + "'s voice:", PIPER_VOICES, S.voices[r.id], v => { S.voices[r.id] = v; this.booth.add("This is " + r.name.toLowerCase() + ".", r.id); })),
         [this.choose("Announcers' _speed:", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Very fast"]], S.callRate, v => { S.callRate = +v; }),
           this.check("Sound _effects", S.sounds, v => { S.sounds = v; }), this.choose("Sound v_olume:", [[50, "Quiet"], [70, "Medium"], [85, "Loud"], [100, "Loudest"]], S.volume, v => { S.volume = +v; this.sounds.play("hit_head"); }),
@@ -502,6 +564,7 @@ class Win {
     if (!live) return false;
     if (this.held && this.held === name) return true;   // a key held down repeats; count it once
     this.held = name; GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => { this.held = null; return false; });
+    if (S.arrows && /^(Up|Down|Left|Right)$/.test(k)) { const dir = k.toLowerCase(); this.run(this.fight ? KO.fightArrow(this.fight, dir) : this.drill ? KO.drillArrow(this.drill, dir) : KO.tutorialArrow(this.tut, dir)); return true; }
     if (k === "space" || k === "Return" || k === "KP_Enter") { this.key(this.fight && this.fight.phase === "round" && k === "space" ? "blockOn" : "space"); return true; }
     if (this.tut && k === "r") { this.key("repeat"); return true; }
     const map = { j: "jab", k: "cross", u: "hook", i: "hook2", o: "upper", m: "body", c: "clinch", s: "status", Left: "slipL", Right: "slipR", Down: "duck", Up: "forward", Page_Down: "back", Shift_L: "lean", Shift_R: "lean" };
@@ -526,7 +589,7 @@ async function selfTest(w) {
     if (x.phase === "practice" && x.practice.att && !x.practice.att.done) { const kk = x.practice.att.kind; w.key(kk === "jab" || kk === "cross" ? "slipL" : kk === "upper" ? "lean" : kk === "body" ? "blockOn" : "duck"); }
     w.booth.stop(); w.run(KO.tutorialTick(x, 0.3, false)); await pause(5);
   }
-  must(w.career.tutorial === true, "tutorial finished"); await pause(1200); must(w.pageId === "home", "home after the tutorial " + w.pageId);
+  must(w.career.tutorial === true, "tutorial finished"); for (let i = 0; i < 300 && w.pageId !== "home"; i++) { w.booth.stop(); await pause(100); } must(w.pageId === "home", "home after the tutorial " + w.pageId);
   const calls = parseInt(GLib.getenv("BP_SELFTEST_CALLS") || "0", 10);
   w.startFight(KO.nextOpponent(w.career), false); const f = w.fight; f.roundLen = 20;
   if (calls) for (let i = 0; i < 2400 && w.booth.spoken < calls; i++) await pause(50);
@@ -548,11 +611,40 @@ async function selfTest(w) {
   print("SELFTEST OK " + KO.record(w.career));
   w.quit();
 }
+// A long test (BP_SOAK=seconds): fights at real speed with the real announcers, a simple boxer at the
+// keys, watching for the fight stopping (nothing happening for 30 seconds) and for open files piling up.
+async function soakTest(w, seconds) {
+  const pause = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return false; }));
+  const fds = () => { try { const d = Gio.File.new_for_path("/proc/self/fd").enumerate_children("standard::name", 0, null); let n = 0; while (d.next_file(null)) n++; return n; } catch (e) { return -1; } };
+  if (!w.career) w.career = KO.newCareer("Soak Kid", "orthodox", 7); w.career.tutorial = true; w.S.roundLen = 180;
+  const start = () => { w.startFight(KO.nextOpponent(w.career), false); };
+  start();
+  let last = 0;
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+    const f = w.fight; if (!f) return true;
+    if (f.phase === "down" && f.down && f.down.mine) w.key("space");
+    else if (f.attack && !f.you.def && f.attack.at - f.t < 0.3) w.key(f.attack.kind === "upper" ? "lean" : /hook/.test(f.attack.kind) ? "duck" : f.attack.kind === "body" ? "blockOn" : "slipL");
+    else if (!f.attack && f.phase === "round" && f.t - last > 0.8) { last = f.t; w.key(["jab", "cross", "hook", "body"][Math.floor(f.t) % 4]); w.key("blockOff"); }
+    return true;
+  });
+  let lastEv = -1, still = 0, maxFd = 0, stalls = 0, fights = 1;
+  for (let t = 0; t < seconds; t += 5) {
+    await pause(5000);
+    if (!w.fight || w.fight.over) { await pause(3000); fights++; start(); }
+    const f = w.fight, n = fds(); maxFd = Math.max(maxFd, n);
+    if (w.evCount === lastEv) { still += 5; if (still === 30) { stalls++; print("SOAK STALL at " + t + " s: phase " + f.phase + ", announcers busy " + w.booth.busy() + ", timer " + (w.timer ? "on" : "off") + ", open files " + n); } } else still = 0;
+    lastEv = w.evCount;
+    if (t % 60 === 0) print("SOAK " + t + " s: fight " + fights + ", round " + f.round + ", open files " + n + ", lines spoken " + w.booth.spoken);
+  }
+  print("SOAK DONE: most open files " + maxFd + ", stalls " + stalls + ", fights " + fights);
+  w.quit();
+}
 const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });
 let main = null;
 app.connect("activate", () => {
   if (main) { main.win.present(); return; }
   main = new Win(app);
+  if (GLib.getenv("BP_SOAK")) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => { soakTest(main, parseInt(GLib.getenv("BP_SOAK"), 10)).catch(e => { print("SOAK FAILED " + e + "\n" + e.stack); main.quit(); }); return false; });
   if (GLib.getenv("BP_SELFTEST")) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => { selfTest(main).catch(e => { print("SELFTEST FAILED " + e + "\n" + e.stack); main.quit(); }); return false; });
 });
 app.run([System.programInvocationName].concat(ARGV));

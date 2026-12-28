@@ -121,4 +121,58 @@ test("the tutorial: every step waits for the right key, and the practice counts"
   }
   assert(x.over && c.tutorial === true, "finished"); assert(wrongSeen, "a wrong key gets a hint"); assert.strictEqual(x.good, 6, "made him miss all six");
 });
+test("arrows only: defense, punches, the uppercut, stepping in, and a whole fight", () => {
+  const c = KO.newCareer("Kid", "orthodox", 21);
+  // Each defense against its punch.
+  const want = { jab: "left", cross: "right", hook: "down", hook2: "down", upper: "up", body: "down" };
+  for (const kind of Object.keys(want)) {
+    const f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 5 }); KO.fightStart(f); f.phase = "round"; f.t = 1;
+    f.attack = { kind, side: 0, at: f.t + 0.5, warnedAt: f.t }; const hp = f.you.hp;
+    f.nextAttack = 99; while (f.attack && f.attack.at - f.t > 0.25) KO.fightTick(f, 0.02, false);
+    KO.fightArrow(f, want[kind]); for (let i = 0; i < 60 && f.attack; i++) KO.fightTick(f, 0.02, false);
+    if (kind === "body") assert(hp - f.you.hp < 2.5, "body shot blocked with Down");
+    else assert.strictEqual(f.you.hp, hp, kind + " dodged with " + want[kind]);
+  }
+  // Punches, and Up twice for the uppercut.
+  const f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 6 }); KO.fightStart(f); f.phase = "round"; f.t = 1; f.nextAttack = 99;
+  KO.fightArrow(f, "up"); assert.deepStrictEqual(f.you.last.slice(-1), ["jab"]);
+  f.t += 0.3; f.you.busyUntil = 0; KO.fightArrow(f, "up"); assert.deepStrictEqual(f.you.last.slice(-1), ["upper"], "Up twice quickly is an uppercut");
+  f.t += 1; f.you.busyUntil = 0; KO.fightArrow(f, "right"); assert.deepStrictEqual(f.you.last.slice(-1), ["cross"]);
+  f.t += 1; f.you.busyUntil = 0; KO.fightArrow(f, "down"); assert.deepStrictEqual(f.you.last.slice(-1), ["body"]);
+  // On Pro, out of range: you step in by yourself.
+  const p = KO.newFight(c, c.opponents[0], { level: "Pro", seed: 7 }); KO.fightStart(p); p.phase = "round"; p.t = 1; p.distance = 2; p.nextAttack = 99;
+  KO.fightArrow(p, "left"); assert(p.distance < 2, "stepped in");
+  // A whole fight with only the arrows, by a careful player.
+  const w = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 8, roundLen: 30 }); KO.fightStart(w);
+  let last = 0;
+  for (let i = 0; i < 200000 && !w.over; i++) {
+    if (w.phase === "down" && w.down && w.down.mine) KO.fightArrow(w, "up");
+    else if (w.attack && !w.you.def && w.attack.at - w.t < 0.3) KO.fightArrow(w, want[w.attack.kind]);
+    else if (!w.attack && w.phase === "round" && w.t - last > 0.6) { last = w.t; KO.fightArrow(w, ["up", "right", "left", "down"][i % 4]); }
+    KO.fightTick(w, 0.02, false);
+  }
+  assert(w.over, "the fight ended"); console.log("     arrows only: " + (w.result === "you" ? "won" : w.result === "them" ? "lost" : "a draw") + " by " + w.how + ", landed " + w.you.landed + " of " + w.you.thrown);
+});
+test("arrows only: the gym drills and the tutorial", () => {
+  const c = KO.newCareer("Kid", "orthodox", 3);
+  const d = KO.newDrill(c, "speedbag", 2), before = c.speed; KO.drillStart(d); KO.drillArrow(d, "up");
+  while (!d.over) { const ev = KO.drillTick(d, 0.01, false); if (ev.some(e => e.sound === "bagtap")) { KO.drillTick(d, 0.03, false); KO.drillArrow(d, "down"); } }
+  assert(c.speed > before, "speed bag with arrows");
+  const m = KO.newDrill(c, "mitts", 4); KO.drillStart(m); KO.drillArrow(m, "up");
+  const dir = { jab: "up", cross: "right", hook: "left", body: "down", duck: "down", slipL: "left", slipR: "right" };
+  for (let i = 0; i < 4000 && !m.over; i++) { KO.drillTick(m, 0.02, false); if (m.call && m.t - m.callAt > 0.2 && m.call[1] !== "upper") KO.drillArrow(m, dir[m.call[1]]); else if (m.call && m.call[1] === "upper" && m.t - m.callAt > 0.2) { KO.drillArrow(m, "up"); m.t += 0.1; KO.drillArrow(m, "up"); } }
+  assert(m.over && m.score >= 3, "mitts with arrows: " + m.score);
+  const x = KO.newTutorial(KO.newCareer("Kid", "orthodox", 1)); KO.tutorialStart(x);
+  const defense = { jab: "left", cross: "right", hook: "down", hook2: "down", upper: "up", body: "down" };
+  for (let g = 0; !x.over && g < 20000; g++) {
+    KO.tutorialTick(x, 0.05, false);
+    if (x.phase === "wait") {
+      const s = KO.TUTORIAL[x.step], fits = a => ({ jab: "up", lean: "up", forward: "up", cross: "right", slipR: "right", hook: "left", slipL: "left", body: "down", duck: "down", blockOn: "down", back: "down" })[a];
+      for (let i = 0; i < (s.times || 1); i++) { const a = s.want.find(fits); if (a) KO.tutorialArrow(x, fits(a)); else KO.tutorialKey(x, s.want[0]); }
+      if (s.then) { const a = s.then.find(fits); if (a) KO.tutorialArrow(x, fits(a)); else KO.tutorialKey(x, s.then[0]); }
+    }
+    if (x.phase === "practice" && x.practice.att && !x.practice.att.done && x.practice.att.at - x.t < 0.5) KO.tutorialArrow(x, defense[x.practice.att.kind]);
+  }
+  assert(x.over && x.good === 6, "the tutorial with arrows: made him miss " + x.good);
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

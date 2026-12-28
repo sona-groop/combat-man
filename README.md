@@ -53,12 +53,22 @@ goes from 3-round amateur bouts to 12-round world title fights.
 - **Your record:** wins, losses, knockouts, belts and every fight in your history.
 - **Quick fight:** an exhibition against an easy, tough or world-class opponent.
 
+## Fight with just the arrow keys
+
+Turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or
+blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab (Up twice
+quickly: a jab and an uppercut), Right a right hand, Left a left hook, and Down a body shot.
+Too far away? You step in by yourself. Knocked down? Any arrow helps you up. It works in the
+gym drills and the tutorial too.
+
 ## The voices and the sounds
 
 - A ring announcer, a blow-by-blow announcer, a color commentator, the referee, and your
   trainer in the corner between rounds. On Linux and Windows they are Piper AI voices,
   which run on your own computer; each is downloaded the first time (60 to 120 MB). You
-  choose each voice in Settings. On Android they are your phone's voices.
+  choose each voice in Settings. On Android they are your phone's voices. Or choose, in
+  Settings, to have your screen reader's voice call the fight (Linda, Orca on Sona, NVDA,
+  JAWS, Narrator, TalkBack), or the computer's own voice.
 - Every sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
   the bell, the warnings, punches to the head and body, blocks and misses, footsteps on the
   canvas, the crowd, the speed bag, the jump rope, and the music.
