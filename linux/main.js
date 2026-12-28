@@ -101,7 +101,8 @@ class Sounds {
     this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null && !SILENT;
     if (this.ok) { try { this.maker = Gio.Subprocess.new(["gjs", GLib.build_filenamev([HERE, "makesounds.js"]), SOUND_DIR, WWW], Gio.SubprocessFlags.NONE); } catch (e) { this.maker = null; } }
   }
-  path(name) { return GLib.build_filenamev([SOUND_DIR, name + ".wav"]); }
+  // The real recordings ship with the app in www/sounds; the rest are made by makesounds.js.
+  path(name) { const rec = GLib.build_filenamev([WWW, "sounds", name + ".wav"]); return SK.RECORDED.indexOf(name) >= 0 && GLib.file_test(rec, GLib.FileTest.EXISTS) ? rec : GLib.build_filenamev([SOUND_DIR, name + ".wav"]); }
   has(name) { return GLib.file_test(this.path(name), GLib.FileTest.EXISTS); }
   bin(path, vol) {
     const pb = Gst.ElementFactory.make("playbin", null); if (!pb) return null;
@@ -398,6 +399,7 @@ class Win {
       this.button("_4. Shop: gear", () => this.shopPage(), "Key 4"),
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(["", "Fight history:"], hist)), "Key 5"),
       this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.beforeFight(() => this.quickPage()), "Key 6"),
+      this.button("_9. Challenges: special fights with a goal (" + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done)", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
       this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
       this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
       this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Quit", () => this.quit())];
@@ -409,10 +411,17 @@ class Win {
     this.page("list", title, lines.map(l => this.label(l || " ", "", !!l)).concat([b]), b, back || (() => this.homePage()));
     this.say(title + ". " + lines.slice(0, 2).join(" ") + " Press Shift Tab to read on.", true);
   }
+  challengesPage(note) {
+    this.stopAll(); this.fight = null;
+    const c = this.career, items = KO.challengeLines(c).map(l => this.button(l.label, () => this.startFight(KO.challengeOpponent(l.id), false, false, l.id)));
+    this.challengeButtons = items;
+    this.page("challenges", "Challenges", [this.label(KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. The first time you meet a goal, you earn money and a stat goes up by 2. They do not count on your record.", "money", true)].concat(items, [this.button("_Back", () => this.homePage())]), items[0], () => this.homePage());
+    this.say((note ? note + " " : "") + "Challenges. " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. Choose one.", true);
+  }
   quickPage() {
     const rng = KO.makeRng(Date.now() & 0x7fffffff);
     const picks = [["An _easy opponent", 30], ["A _tough opponent", 55], ["A _world-class opponent", 80]].map(([label, lvl]) => this.button(label, () => { const o = KO.newOpponent(rng, lvl, {}); o.circuit = lvl > 70 ? 3 : lvl > 50 ? 2 : 1; this.startFight(o, false, true); }));
-    this.page("quick", "Quick fight", [this.label("An exhibition: it does not count on your record and pays nothing. 3 rounds.")].concat(picks, [this.button("_Back", () => this.homePage())]), picks[0], () => this.homePage());
+    this.page("quick", "Quick fight", [this.label("An exhibition: it does not count on your record and pays nothing. 4 rounds.")].concat(picks, [this.button("_Back", () => this.homePage())]), picks[0], () => this.homePage());
     this.say("Quick fight. Choose your opponent.", true);
   }
   // ---- Fights and drills share the same screen layout
@@ -426,9 +435,9 @@ class Win {
     this.page(id, title, [this.S.pictures ? da : null, flow, extra], this.liveButtons[0], back);
     this.area = da;
   }
-  startFight(opp, sparring, quick) {
+  startFight(opp, sparring, quick, challenge) {
     this.speaker.stop(); this.booth.stop(); this.drill = null;
-    const f = KO.newFight(this.career, opp, { level: this.S.level, roundLen: this.S.roundLen, sparring: !!sparring, rounds: quick ? 3 : undefined, seed: (Date.now() & 0x7fffffff) || 1 });
+    const f = KO.newFight(this.career, opp, { level: this.S.level, roundLen: this.S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, seed: (Date.now() & 0x7fffffff) || 1 });
     f.quick = !!quick; this.fight = f;
     this.arena("fight", f.sparring ? "Sparring" : f.you.s.name + " against " + f.them.s.name, () => KO.fightButtons(f), (p, w, h) => KOD.ring(p, f, w, h, this.S.contrast),
       this.button("_Leave the fight (Escape)", () => this.leaveFight()), () => this.leaveFight());
@@ -495,8 +504,8 @@ class Win {
   leaveFight() { const f = this.fight; this.stopAll(); this.fight = null; this.homePage(f && !f.over ? "The fight was called off. Nothing counts." : undefined); }
   afterFight() {
     const f = this.fight; this.stopAll(); this.fight = null;
-    const title = f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.";
-    const next = this.button(f.sparring ? "_Back to the gym" : "_Home", () => f.sparring ? this.gymPage() : this.homePage());
+    const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
+    const next = this.button(f.sparring ? "_Back to the gym" : f.challenge ? "_Back to the challenges" : "_Home", () => f.sparring ? this.gymPage() : f.challenge ? this.challengesPage() : this.homePage());
     next.get_style_context().add_class("main");
     this.page("after", title, [this.label(f.summary, "", true), this.label("Money: $" + this.career.money + ". " + KO.record(this.career) + ".", "money", true), next], next, () => this.homePage());
   }
@@ -558,7 +567,7 @@ class Win {
     if (ev.get_state()[1] & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)) return false;
     const k = name.length === 1 ? name.toLowerCase() : name;
     if (this.pageId === "home" && this.career) {
-      const c = this.career, map = { "1": () => !KO.careerOver(c) && this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()) };
+      const c = this.career, map = { "1": () => !KO.careerOver(c) && this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()), "9": () => this.beforeFight(() => this.challengesPage()) };
       if (map[k]) { map[k](); return true; } return false;
     }
     if (!live) return false;
@@ -591,7 +600,7 @@ async function selfTest(w) {
   }
   must(w.career.tutorial === true, "tutorial finished"); for (let i = 0; i < 300 && w.pageId !== "home"; i++) { w.booth.stop(); await pause(100); } must(w.pageId === "home", "home after the tutorial " + w.pageId);
   const calls = parseInt(GLib.getenv("BP_SELFTEST_CALLS") || "0", 10);
-  w.startFight(KO.nextOpponent(w.career), false); const f = w.fight; f.roundLen = 20;
+  w.startFight(KO.nextOpponent(w.career), false); const f = w.fight; f.roundLen = 20; f.rounds = 2;
   if (calls) for (let i = 0; i < 2400 && w.booth.spoken < calls; i++) await pause(50);
   for (let i = 0; i < (calls ? 40000 : 6000) && !f.over; i++) {
     if (!calls) { w.booth.stop(); if (f.phase !== "round" && f.phase !== "down") w.run(KO.fightTick(f, 0.5, false)); }
@@ -606,6 +615,13 @@ async function selfTest(w) {
   for (let i = 0; i < 300 && !d.over; i++) await pause(10);
   await pause(1700); must(w.pageId === "gym", "back at the gym");
   w.career.money += 1000; w.shopPage(); w.shopButtons[0].clicked(); must(w.career.gear.indexOf("gloves") >= 0, "gloves");
+  // A challenge: from its page, one short fight, then its result and the way back to the challenges.
+  w.challengesPage(); must(w.pageId === "challenges" && w.challengeButtons.length === KO.CHALLENGES.length, "the challenges page"); await shot("l5-challenges");
+  w.challengeButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
+  for (let i = 0; i < 6000 && !g.over; i++) { w.booth.stop(); if (g.phase !== "round" && g.phase !== "down") w.run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) w.key("space"); if (i % 5 === 0) w.key(["jab", "cross", "hook", "body"][i % 4]); await pause(10); }
+  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId);
+  // The real recordings are found in www/sounds, for every recorded sound.
+  for (const n of SK.RECORDED) must(w.sounds.path(n).indexOf("/www/sounds/") >= 0 && w.sounds.has(n), "the recording " + n);
   w.quickPage(); w.settingsPage(); w.helpPage(); w.homePage();
   must(GLib.file_test(SAVE, GLib.FileTest.EXISTS), "saved");
   print("SELFTEST OK " + KO.record(w.career));

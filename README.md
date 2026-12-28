@@ -41,7 +41,8 @@ final bell, three judges score every round, ten points to nine.
 - **Champion:** fast punches, feints and combinations.
 
 Four opponent styles: brawlers, out-boxers, counter-punchers and swarmers. The career
-goes from 3-round amateur bouts to 12-round world title fights.
+goes from 4-round amateur bouts to 12-round world title fights. Boxers take punches well:
+most fights go several rounds, and many go to the judges.
 
 ## Between fights
 
@@ -51,7 +52,28 @@ goes from 3-round amateur bouts to 12-round world title fights.
 - **The shop:** gloves, shoes, a mouthguard, hand wraps, a speed rope, a veteran trainer
   and a mountain training camp, paid for with your purses.
 - **Your record:** wins, losses, knockouts, belts and every fight in your history.
-- **Quick fight:** an exhibition against an easy, tough or world-class opponent.
+- **Quick fight:** an exhibition, 4 rounds, against an easy, tough or world-class opponent.
+
+## Challenges
+
+Key 9 on the home screen: twelve special fights, each with a goal. The first time you meet a
+goal you earn money and one of your stats goes up by 2. They do not count on your record,
+and you can try each one again and again. S in the fight tells how far you are.
+
+1. First knockout: knock out an easy opponent.
+2. Make him miss 15 punches, and still be standing at the end.
+3. Jab master: land 25 jabs.
+4. Counter king: land 8 counters against a counter-puncher.
+5. Body snatcher: land 15 body shots.
+6. Untouchable: win a one-round fight, hit cleanly no more than 10 times.
+7. Southpaw puzzle: beat a left-handed boxer.
+8. First-round knockout, in one three-minute round.
+9. Comeback: start already hurt, and win.
+10. Iron chin: beat a huge puncher without going down.
+11. Survive the storm: be standing at the final bell against a world-class swarmer.
+12. The legend: beat a world champion at his best.
+
+The first ones suit a new boxer on Rookie. The last ones need a boxer trained in the gym.
 
 ## Fight with just the arrow keys
 
@@ -69,7 +91,13 @@ gym drills and the tutorial too.
   choose each voice in Settings. On Android they are your phone's voices. Or choose, in
   Settings, to have your screen reader's voice call the fight (Linda, Orca on Sona, NVDA,
   JAWS, Narrator, TalkBack), or the computer's own voice.
-- Every sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
+- Jabs, head shots, big shots, body shots, blocks and misses each sound different, and each
+  comes in three versions, so no two hits sound alike.
+- The punches, blocks, misses, footsteps, the knockdown thud, the bell and the crowd are real recordings by
+  Joseph Sardin from BigSoundBank.com, shared as CC0 (public domain), cut and saved as
+  uncompressed 24-bit, 48,000 Hz stereo WAV in www/sounds. www/sounds/SOURCES.md lists each
+  one, and scripts/make-recordings.py makes them again from the originals.
+- Every other sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
   the bell, the warnings, punches to the head and body, blocks and misses, footsteps on the
   canvas, the crowd, the speed bag, the jump rope, and the music.
 

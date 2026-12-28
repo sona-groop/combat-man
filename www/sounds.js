@@ -129,6 +129,87 @@ function thump(f, decay, noiseAmt, len, pan) {
 function slap(bright, len) { var b = buf(len || 0.25), bp = bandpass(bright, 1.4); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, bp(noise()) * Math.exp(-t * 55) * 1.4 + (i < 50 ? noise() * (1 - i / 50) : 0), 0); } return b; }
 function mix(a, b2, k) { var n = Math.max(a.l.length, b2.l.length), o = buf(n / RATE); for (var i = 0; i < n; i++) { o.l[i] = (a.l[i] || 0) + (b2.l[i] || 0) * k; o.r[i] = (a.r[i] || 0) + (b2.r[i] || 0) * k; } return o; }
 function whoosh(len, f0, f1, q) { var b = buf(len), bp; for (var i = 0; i < b.l.length; i++) { var t = i / RATE, k = t / len, f = f0 + (f1 - f0) * k; if (i % 64 === 0) bp = bandpass(f, q || 2); put(b, i, bp(noise()) * Math.sin(Math.PI * k) * 0.9, 0); } return b; }
+// ---- Punches, layer by layer (1.3.0) ----
+// A real punch is several sounds at once: the arm swishing in, the puncher's short breath out ("tss"),
+// the crack of leather on skin, the meaty smack, the deep thump of the body taking it, a grunt from the
+// one who is hit, and the arena giving it back. o: { pre, swish, exhale, crack, crackF, smack, smackF,
+// low, lowF, lowDecay, leather, grunt, gruntF, room, len, pan }. Every amount is 0 to about 1.5.
+function highpass(f) { var lp = lowpass(f); return function (x) { return x - lp(x); }; }
+function punch(o) {
+  var pre = o.pre || 0.08, b = buf(pre + (o.len || 0.6)), n = b.l.length, s0 = Math.floor(pre * RATE), pan = o.pan || 0;
+  // The arm coming in: a swish that rises in pitch and grows right up to the hit.
+  if (o.swish) {
+    var bp = null, sw = Math.floor(pre * RATE);
+    for (var i = 0; i < sw; i++) {
+      var k = i / sw; if (i % 48 === 0) bp = bandpass(380 + 1500 * k * k, 1.8);
+      put(b, i, bp(noise()) * Math.pow(k, 2.4) * o.swish * 0.9, pan * (k - 0.5) * 0.6);
+    }
+  }
+  // The puncher breathing out through the teeth, just before and through the hit.
+  if (o.exhale) {
+    var hp = highpass(3800), bpx = bandpass(6200, 1.2), e0 = Math.max(0, s0 - Math.floor(0.035 * RATE)), en = Math.floor(0.13 * RATE);
+    for (var j = 0; j < en; j++) { var t = j / RATE, env = Math.min(1, t / 0.008) * Math.exp(-t * 26); put(b, e0 + j, (hp(noise()) * 0.5 + bpx(noise())) * env * o.exhale * 0.35, pan * 0.3); }
+  }
+  // The hit itself.
+  var crack = bandpass(o.crackF || 3000, 0.9), smack = bandpass(o.smackF || 650, 1.3), smack2 = bandpass((o.smackF || 650) * 2.3, 2), leather = bandpass(1500, 2.2), lowNoise = lowpass((o.lowF || 90) * 2.5);
+  var ph = 0, lf = o.lowF || 90, ld = o.lowDecay || 22;
+  for (var m = 0; s0 + m < n; m++) {
+    var tt = m / RATE, v = 0;
+    var tr = m < 140 ? noise() * (1 - m / 140) : 0;   // the first three milliseconds: the crack
+    v += (crack(noise()) * Math.exp(-tt * 260) + tr * 0.9) * (o.crack || 0);
+    v += (smack(noise()) * Math.exp(-tt * 70) + smack2(noise()) * Math.exp(-tt * 110) * 0.5) * (o.smack || 0) * 1.6;
+    v += leather(noise()) * Math.exp(-tt * 140) * (o.leather || 0) * 1.2;
+    ph += 2 * Math.PI * lf * (1 + 1.6 * Math.exp(-tt * 45)) / RATE;   // the thump drops in pitch, like a chest or a drum
+    v += (Math.sin(ph) * Math.exp(-tt * ld) + lowNoise(noise()) * Math.exp(-tt * ld * 1.4) * 0.6) * (o.low || 0);
+    put(b, s0 + m, Math.tanh(v * 1.3) * 0.8, pan);
+  }
+  // The one who is hit: a short, low grunt, a voice through two mouth shapes.
+  if (o.grunt) {
+    var g0 = s0 + Math.floor(0.045 * RATE), gn = Math.floor(0.2 * RATE), f1 = bandpass(560, 5), f2 = bandpass(1150, 6), f3 = bandpass(2500, 7), gp = 0, gf = o.gruntF || 118;
+    for (var q = 0; q < gn; q++) {
+      var tg = q / RATE, eg = Math.min(1, tg / 0.015) * Math.exp(-Math.max(0, tg - 0.03) * 16);
+      gp += gf * (1 - tg * 1.4) / RATE; var pulse = (gp % 1) * 2 - 1 + noise() * 0.35;   // a buzzing throat, with breath
+      put(b, g0 + q, (f1(pulse) * 1.0 + f2(pulse) * 0.6 + f3(pulse) * 0.25) * eg * o.grunt * 0.9, -pan * 0.3);
+    }
+  }
+  return room(b, o.room === undefined ? 0.22 : o.room);
+}
+// The arena: a few echoes off the walls and the stands, softer and darker each time, a little different left and right.
+function room(b, amt) {
+  if (!amt) return b;
+  var n = b.l.length, tail = Math.floor(0.45 * RATE), o = buf((n + tail) / RATE);
+  o.l.set(b.l); o.r.set(b.r);
+  [[0.0297, 0.0313], [0.0371, 0.0359], [0.0411, 0.0437], [0.0533, 0.0497]].forEach(function (d) {
+    [0, 1].forEach(function (ch) {
+      var src = ch ? b.r : b.l, dst = ch ? o.r : o.l, D = Math.floor(d[ch] * RATE), line = new Float32Array(D), idx = 0, damp = 0;
+      for (var i = 0; i < o.l.length; i++) {
+        var x = i < n ? (b.l[i] + b.r[i]) * 0.5 : 0, y = line[idx];
+        damp += 0.35 * (y - damp); line[idx] = x + damp * 0.72; idx = (idx + 1) % D;
+        dst[i] += y * amt * 0.25;
+      }
+    });
+  });
+  return o;
+}
+// Each punch comes in three versions, a little different, so no two hits sound quite alike.
+function vary(o, k) { var r = function (a) { return 1 + (rnd() * 2 - 1) * a; }, x = {}; for (var key in o) x[key] = o[key]; if (k) { ["crackF", "smackF", "lowF", "gruntF"].forEach(function (f) { if (x[f]) x[f] *= r(0.12); }); ["crack", "smack", "low", "grunt"].forEach(function (f) { if (x[f]) x[f] *= r(0.15); }); } return x; }
+var PUNCH = {
+  hit_jab: { pre: 0.06, swish: 0.6, exhale: 0.9, crack: 1.0, crackF: 3400, smack: 0.7, smackF: 850, low: 0.35, lowF: 130, lowDecay: 34, leather: 0.6, grunt: 0.25, room: 0.18, len: 0.45 },
+  hit_head: { pre: 0.09, swish: 0.8, exhale: 0.8, crack: 1.1, crackF: 2900, smack: 1.0, smackF: 700, low: 0.6, lowF: 105, lowDecay: 26, leather: 0.5, grunt: 0.55, room: 0.22, len: 0.55 },
+  hit_heavy: { pre: 0.12, swish: 1.0, exhale: 1.0, crack: 1.3, crackF: 2500, smack: 1.3, smackF: 560, low: 1.1, lowF: 82, lowDecay: 15, leather: 0.45, grunt: 0.9, gruntF: 108, room: 0.32, len: 0.8 },
+  hit_body: { pre: 0.1, swish: 0.7, exhale: 0.9, crack: 0.45, crackF: 2000, smack: 1.1, smackF: 420, low: 1.3, lowF: 68, lowDecay: 13, leather: 0.3, grunt: 1.2, gruntF: 100, room: 0.2, len: 0.75 },
+  block: { pre: 0.08, swish: 0.6, exhale: 0.5, crack: 0.35, crackF: 1900, smack: 0.45, smackF: 480, low: 0.7, lowF: 150, lowDecay: 38, leather: 1.3, grunt: 0, room: 0.15, len: 0.35 }
+};
+// A punch that misses: the glove tearing the air past your head, and the breath behind it.
+function miss(k) {
+  var len = 0.26 + rnd() * 0.06, b = buf(len + 0.1), n = Math.floor(len * RATE), bp = null, hp = highpass(3800), side = k % 2 ? 1 : -1;
+  for (var i = 0; i < n; i++) {
+    var x = i / n, f = 500 + 2600 * Math.sin(Math.PI * Math.min(1, x * 1.15)); if (i % 48 === 0) bp = bandpass(f, 2.2);
+    var env = Math.pow(Math.sin(Math.PI * x), 3), breath = x < 0.5 ? Math.exp(-Math.pow((x - 0.22) / 0.12, 2)) * 0.25 : 0;
+    put(b, i, bp(noise()) * env * 1.1 + hp(noise()) * breath, side * (x * 1.6 - 0.8));
+  }
+  return room(b, 0.12);
+}
 function bellRing() { var b = buf(2.6); [[0, 1], [0.0, 0.5]].forEach(function () {}); for (var i = 0; i < b.l.length; i++) { var t = i / RATE, e = Math.exp(-t * 1.6); var v = Math.sin(2 * Math.PI * 820 * t) + 0.6 * Math.sin(2 * Math.PI * 820 * 2.76 * t) * Math.exp(-t * 3) + 0.35 * Math.sin(2 * Math.PI * 820 * 5.4 * t) * Math.exp(-t * 5) + 0.2 * Math.sin(2 * Math.PI * 1312 * t); put(b, i, v * e * (i < 40 ? i / 40 : 1) * 0.4, 0); } return b; }
 var MAKERS = {
   crowd: function () { seed = 7; return loopify(crowd(16, 1, 0), 1.5); },
@@ -141,12 +222,7 @@ var MAKERS = {
   cue_hook: function () { seed = 31; return whoosh(0.32, 500, 1600, 3); },
   cue_upper: function () { var b = buf(0.35); for (var i = 0; i < b.l.length; i++) { var t = i / RATE, f = 300 + 1500 * t / 0.35; put(b, i, Math.sin(2 * Math.PI * f * t) * Math.sin(Math.PI * t / 0.35) * 0.55, 0); } return b; },
   cue_body: function () { return thump(95, 18, 0.3, 0.3); },
-  whiff: function () { seed = 37; return whoosh(0.22, 900, 2600, 1.6); },
-  block: function () { seed = 41; return mix(thump(180, 40, 0.6, 0.25), slap(900, 0.2), 0.5); },
-  hit_head: function () { seed = 43; return mix(slap(2200, 0.25), thump(140, 35, 0.4, 0.3), 0.7); },
-  hit_heavy: function () { seed = 47; return mix(mix(slap(1800, 0.35), thump(90, 18, 0.8, 0.6), 1.2), ooh(0.9), 0.25); },
-  hit_body: function () { seed = 53; return mix(thump(70, 14, 0.9, 0.5), slap(700, 0.2), 0.4); },
-  thud: function () { seed = 59; var b = mix(thump(55, 8, 1.2, 1.2), thump(40, 6, 0.6, 1.2), 0.7); return b; },
+  thud: function () { seed = 59; var b = mix(mix(thump(55, 8, 1.2, 1.2), thump(40, 6, 0.6, 1.2), 0.7), slap(500, 0.3), 0.5); return room(b, 0.35); },
   steps: function () { seed = 61; var b = buf(0.7); [0, 0.22, 0.44].forEach(function (at, k) { var s0 = Math.floor(at * RATE), lp = lowpass(900); for (var i = 0; i < 4000; i++) put(b, s0 + i, lp(noise()) * Math.exp(-i / 500) * 1.4, k % 2 ? 0.3 : -0.3); }); return b; },
   guard: function () { seed = 67; return slap(500, 0.12); },
   slip: function () { seed = 71; return whoosh(0.2, 400, 900, 1.2); },
@@ -167,20 +243,32 @@ var MAKERS = {
   victory: function () { return tune([[[60, 64, 67], 0.5], [[60, 64, 67], 0.5], [[60, 64, 67], 0.5], [[65, 69, 72], 1.5], [[67, 71, 74], 1], [[72, 76, 79], 3]], 120, 1, 1); },
   defeat: function () { return tune([[[57, 60, 64], 1.5], [[55, 59, 62], 1.5], [[53, 57, 60], 3]], 70, 0.8, 1); }
 };
+Object.keys(PUNCH).forEach(function (name, i) {
+  [0, 1, 2].forEach(function (k) {
+    MAKERS[name + (k ? "_" + (k + 1) : "")] = function () { seed = 401 + i * 37 + k * 11; var b = punch(vary(PUNCH[name], k)); return name === "hit_heavy" ? mix(b, ooh(0.9), 0.1) : b; };
+  });
+});
+[0, 1, 2].forEach(function (k) { MAKERS["whiff" + (k ? "_" + (k + 1) : "")] = function () { seed = 37 + k * 5; return miss(k); }; });
+MAKERS.bell_end = function () { return MAKERS.bell(); };
 var SOUND_NAMES = Object.keys(MAKERS);
+// Real recordings (1.3.1; misses and footsteps 1.3.2): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
+// (BigSoundBank.com) by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
+// here is only a backup, for when a file cannot be read.
+var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"]);
 var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a sharp snap from straight ahead: a jab or right hand is coming, slip or block", cue_hook: "a swoosh from one side: a hook is coming from that side, duck",
   cue_upper: "a rising whoop: an uppercut is coming, lean back", cue_body: "a low thump: a body shot is coming, block", whiff: "a punch misses", block: "a punch hits the gloves",
-  hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
+  hit_jab: "a jab lands", hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
   heartbeat: "you are hurt", clap10: "ten seconds left in the round", bagtap: "the speed bag", rope: "the jump rope", mitt: "a punch on the trainer's mitt" };
 var LEVEL = { crowd: 0.3, cheer: 0.7, cheer_big: 0.9, ooh: 0.45, click: 0.3, bell: 0.8, cue_straight: 0.75, cue_hook: 0.8, cue_upper: 0.75, cue_body: 0.85, whiff: 0.6, block: 0.8,
-  hit_head: 0.85, hit_heavy: 0.95, hit_body: 0.9, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
+  hit_jab: 0.8, hit_head: 0.88, hit_heavy: 0.97, hit_body: 0.93, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
   getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55 };
 function normalize(b, peak) {
   var m = 0; for (var i = 0; i < b.l.length; i++) m = Math.max(m, Math.abs(b.l[i]), Math.abs(b.r[i]));
   if (m > 0) { var k = peak / m; for (var j = 0; j < b.l.length; j++) { b.l[j] *= k; b.r[j] *= k; } }
   return b;
 }
-function make(name) { return normalize((MAKERS[name] || MAKERS.click)(), LEVEL[name] || 0.8); }
+function make(name) { return normalize((MAKERS[name] || MAKERS.click)(), LEVEL[name] || LEVEL[name.replace(/_[23]$/, "")] || 0.8); }
+LEVEL.bell_end = LEVEL.bell;
 // A rising tone for the heavy bag: pos 0 (low) to 1 (the top).
 function windTone(pos) { var b = buf(0.12), f = 220 * Math.pow(2, pos * 2); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, Math.sin(2 * Math.PI * f * t) * Math.min(1, (0.12 - t) * 40) * (pos >= 0.99 ? 0.4 : 0.25), 0); } return b; }
 function wavBytes(b) {
@@ -191,7 +279,7 @@ function wavBytes(b) {
   for (var i = 0, o = 44; i < n; i++) for (var c = 0; c < 2; c++) { var x = Math.max(-1, Math.min(1, (c ? b.r : b.l)[i])), s = Math.round(x * 8388607); if (s < 0) s += 16777216; out[o++] = s & 255; out[o++] = (s >> 8) & 255; out[o++] = (s >> 16) & 255; }
   return out;
 }
-return { RATE: RATE, SOUND_NAMES: SOUND_NAMES, GUIDE: GUIDE, make: make, windTone: windTone, wavBytes: wavBytes };
+return { RATE: RATE, SOUND_NAMES: SOUND_NAMES, RECORDED: RECORDED, GUIDE: GUIDE, make: make, windTone: windTone, wavBytes: wavBytes };
 }
 var SK = KnockoutSounds();
 if (typeof module !== "undefined") module.exports = SK;

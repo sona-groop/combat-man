@@ -5,7 +5,7 @@
 
 stdenv.mkDerivation {
   pname = "sona-knockout";
-  version = "1.2.0";
+  version = "1.3.2";
   src = lib.cleanSource ./.;
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection ];
   buildInputs = [ gjs gtk3 at-spi2-core libsoup_3 glib-networking gsettings-desktop-schemas
@@ -16,6 +16,7 @@ stdenv.mkDerivation {
     d=$out/share/sona-knockout
     mkdir -p $d/www $d/linux $out/bin
     cp www/boxing.js www/sounds.js www/draw.js $d/www/
+    cp -r www/sounds $d/www/
     cp linux/main.js linux/makesounds.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/sona-knockout <<SH
     #!${stdenv.shell}
