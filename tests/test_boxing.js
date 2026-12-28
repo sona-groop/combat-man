@@ -183,10 +183,10 @@ test("challenges: a goal met pays once, a goal missed pays nothing, and the reco
   const money = c.money, power = c.power;
   let f = win("firstko"); assert(f.over && f.challengeMet, "knocked out: challenge met"); assert.strictEqual(c.money, money + 200); assert.strictEqual(c.power, power + 2);
   f = win("firstko"); assert(f.challengeMet && c.money === money + 200, "no second reward");
-  f = win("jabmaster"); assert(!f.challengeMet && /Jabs landed: 0 of 25/.test(f.summary), "goal not met: " + f.summary);
+  f = win("jabmaster"); assert(!f.challengeMet && /Jabs landed: 0 of 20/.test(f.summary), "goal not met: " + f.summary);
   assert.strictEqual(KO.record(c), rec, "challenges do not count on the record");
   assert.strictEqual(KO.challengesDone(c), 1); assert(/done/.test(KO.challengeLines(c)[0].label));
-  const g = KO.newFight(c, KO.challengeOpponent("comeback"), { challenge: "comeback" }); assert.strictEqual(g.you.hp, 45, "Comeback starts hurt"); assert.strictEqual(g.rounds, 3);
+  const g = KO.newFight(c, KO.challengeOpponent("comeback"), { challenge: "comeback" }); assert.strictEqual(g.you.hp, 55, "Comeback starts hurt"); assert.strictEqual(g.rounds, 3);
   assert.strictEqual(KO.newFight(c, KO.challengeOpponent("speed"), { challenge: "speed", roundLen: 60 }).roundLen, 180);
   g.phase = "round"; assert(/Challenge: Win/.test(KO.fightStatus(g)), "S tells the goal");
   assert(KO.fixCareer({ opponents: [], power: 40 }).challenges, "old saves get a challenge list");
@@ -218,5 +218,40 @@ test("real recordings: every one is in www/sounds as uncompressed 24-bit, 48,000
 });
 test("fights last longer: the amateur circuit has four rounds", () => {
   assert.strictEqual(KO.CIRCUITS[0].rounds, 4);
+});
+test("dodge with the arrow keys only: Left/Right slip, Down ducks or blocks a body shot, Up leans back", () => {
+  const c = KO.newCareer("Kid", "orthodox", 5), f = KO.newFight(c, c.opponents[0], { level: "Pro", seed: 9, dodgeArrows: true }); KO.fightStart(f);
+  assert(f.dodgeArrows);
+  const labels = KO.fightButtons(f).map(b => b.label).join("|");
+  assert(/Lean back \(Up\)/.test(labels) && /Step in \(Page Up\)/.test(labels) && !/Shift|Space\)/.test(labels.replace("Get up! (Space, again and again)", "")), labels);
+  assert.strictEqual(KO.fightButtons(KO.newFight(c, c.opponents[0], {})).length, KO.fightButtons(f).length, "same number of buttons");
+  KO.fightDodge(f, "up"); assert.strictEqual(f.phase, "prebell", "outside a round an arrow does not dodge");
+  f.phase = "round"; f.t = 5; f.nextAttack = 999;
+  const at = kind => { f.you.def = null; f.you.block = false; f.you.recoverUntil = 0; f.attack = { kind, at: f.t + 0.5 }; };
+  at("jab"); KO.fightDodge(f, "left"); assert.strictEqual(f.you.def, "slipL");
+  at("cross"); KO.fightDodge(f, "right"); assert.strictEqual(f.you.def, "slipR");
+  at("hook"); KO.fightDodge(f, "down"); assert.strictEqual(f.you.def, "duck");
+  at("upper"); KO.fightDodge(f, "up"); assert.strictEqual(f.you.def, "lean");
+  at("body"); KO.fightDodge(f, "down"); assert(f.you.block && !f.you.def, "Down blocks a body shot");
+  // The tutorial says the arrow keys, and takes them.
+  const x = KO.newTutorial(c, true); KO.tutorialStart(x);
+  const lean = KO.TUTORIAL.findIndex(s => s.sound === "cue_upper"), body = KO.TUTORIAL.findIndex(s => s.sound === "cue_body");
+  x.step = lean; let ev = KO.tutorialKey(x, "repeat"); assert(/Up arrow/.test(ev[0].say) && !/Shift/.test(ev[0].say), ev[0].say);
+  x.phase = "wait"; KO.tutorialDodge(x, "up"); assert.strictEqual(x.phase, "next", "Up leans back in the tutorial");
+  x.step = body; x.phase = "wait"; ev = KO.tutorialKey(x, "space"); assert.strictEqual(x.phase, "wait", "Space does not block"); assert(/Down arrow/.test(ev[1].say));
+  KO.tutorialDodge(x, "down"); assert.strictEqual(x.phase, "next", "Down blocks the body shot");
+  assert(KO.TUTORIAL.every(s => !s.sound || !/Shift|Space/.test((s.sayD || s.say) + " " + (s.wrongD || s.wrong || ""))), "no defense step tells you to use Shift or Space");
+  assert(KO.tutorialButtons(x).every(b => !/Shift/.test(b.label)));
+  // A whole fight dodging only with the arrows, punching with the letters.
+  const g = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 21, dodgeArrows: true, rounds: 2, roundLen: 30 }); KO.fightStart(g);
+  let dodged = 0, n = 0;
+  while (!g.over && n++ < 100000) {
+    KO.fightTick(g, 0.05, false);
+    if (g.phase === "between" || g.phase === "prebell") g.wait = 0;
+    if (g.phase === "down" && g.down && g.down.mine) KO.fightKey(g, "space");
+    if (g.attack && !g.you.def && !g.you.block && g.attack.at - g.t < 0.3) { KO.fightDodge(g, { jab: "left", cross: "right", hook: "down", hook2: "down", upper: "up", body: "down" }[g.attack.kind]); if (g.you.def || g.you.block) dodged++; }
+    if (n % 20 === 0) KO.fightKey(g, ["jab", "cross", "hook", "body"][n % 4]);
+  }
+  assert(g.over && dodged > 5, "fight over, dodged " + dodged);
 });
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

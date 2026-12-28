@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.4.0";
+var VERSION = "1.4.1";
 var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -130,6 +130,7 @@ function newFight(c, opp, opts) {
   };
   if (!f.L.distance) f.distance = 0;
   if (f.sparring) { f.roundLen = 60; }
+  f.dodgeArrows = !!opts.dodgeArrows;
   if (opts.challenge && challenge(opts.challenge)) { f.challenge = challenge(opts.challenge); if (f.challenge.set) f.challenge.set(f); }
   return f;
 }
@@ -291,7 +292,7 @@ function fightKey(f, a) {
   y.block = false; y.thrown++; y.stam -= P.stam * (1.2 - y.s.stamina / 250);
   y.busyUntil = f.t + P.speed * (1.25 - y.s.speed / 220);
   var pan = a === "hook" ? -0.5 : a === "hook2" ? 0.5 : 0;
-  if (f.L.distance && P.reach < f.distance) { ev.push(hitEv(r, "whiff", pan, 0.7)); if (r() < 0.4) ev.push(sayEv(f.distance === 2 ? "You're out of range. Step in with Up arrow." : "Too far for a " + P.name + ". Step in, or jab.", "help", true)); return ev; }
+  if (f.L.distance && P.reach < f.distance) { ev.push(hitEv(r, "whiff", pan, 0.7)); if (r() < 0.4) ev.push(sayEv(f.distance === 2 ? "You're out of range. Step in with " + stepKey(f) + "." : "Too far for a " + P.name + ". Step in, or jab.", "help", true)); return ev; }
   // Combination bonus: punches thrown quickly one after another.
   if (f.t > f.comboUntil) f.combo = []; f.combo.push(a); f.comboUntil = f.t + 0.9;
   var counter = f.t < y.counterUntil;
@@ -399,7 +400,7 @@ function cornerAdvice(f) {
   if (b.hp < 45) tips.push("He's hurt! Go to the body, then upstairs.");
   if (st.counters < 1 && f.round > 2) tips.push("Make him miss, then counter right away. That's where the points are.");
   if (y.thrown < f.round * 8) tips.push("You need to let your hands go. Throw more.");
-  if (f.opp.style === "outboxer" && f.distance > 0) tips.push("Cut off the ring. Step in with the Up arrow and work inside.");
+  if (f.opp.style === "outboxer" && f.distance > 0) tips.push("Cut off the ring. Step in with " + stepKey(f) + " and work inside.");
   if (f.opp.style === "brawler") tips.push("When he loads up on the hook, duck it and come back with an uppercut.");
   tips.push(r.pick(["Breathe. You're doing fine.", "Stay patient. Your chance is coming.", "Jab, jab, then the right hand."]));
   return "Your trainer in the corner: " + tips.slice(0, 2).join(" ");
@@ -454,8 +455,8 @@ function fightButtons(f) {
   return [
     { action: down ? "space" : "jab", label: down ? "Get up! (Space, again and again)" : "Jab (J)" }, { action: "cross", label: "Right hand (K)" }, { action: "hook", label: "Left hook (U)" },
     { action: "hook2", label: "Right hook (I)" }, { action: "upper", label: "Uppercut (O)" }, { action: "body", label: "Body shot (M)" },
-    { action: "slipL", label: "Slip left (Left)" }, { action: "slipR", label: "Slip right (Right)" }, { action: "duck", label: "Duck (Down)" }, { action: "lean", label: "Lean back (Shift)" },
-    { action: "blockToggle", label: f.you.block ? "Stop blocking (Space)" : "Block (hold Space)" }, { action: "forward", label: "Step in (Up)" }, { action: "back", label: "Step back (Page Down)" },
+    { action: "slipL", label: "Slip left (Left)" }, { action: "slipR", label: "Slip right (Right)" }, { action: "duck", label: "Duck (Down)" }, { action: "lean", label: f.dodgeArrows ? "Lean back (Up)" : "Lean back (Shift)" },
+    { action: "blockToggle", label: f.dodgeArrows ? (f.you.block ? "Stop blocking" : "Block (Down, when a body shot comes)") : f.you.block ? "Stop blocking (Space)" : "Block (hold Space)" }, { action: "forward", label: f.dodgeArrows ? "Step in (Page Up)" : "Step in (Up)" }, { action: "back", label: "Step back (Page Down)" },
     { action: "clinch", label: "Clinch (C)" }, { action: "status", label: "Status (S)" }
   ];
 }
@@ -486,29 +487,29 @@ function byKO(f) { return won(f) && (f.how === "KO" || f.how === "TKO"); }
 function standing(f) { return !(f.result === "them" && /KO/.test(f.how)); }
 function landed(f, k) { return f.stats.landed[k] || 0; }
 var CHALLENGES = [
-  { id: "firstko", name: "First knockout", about: "Knock out an easy opponent. Two rounds.", opp: { lvl: 22, style: "brawler" }, rounds: 2, money: 200, stat: "power",
+  { id: "firstko", name: "First knockout", about: "Knock out an easy opponent. Two rounds.", opp: { lvl: 20, style: "brawler" }, rounds: 2, money: 200, stat: "power",
     goal: byKO, left: function (f) { return "Knock him out."; } },
-  { id: "makemiss", name: "Make him miss", about: "Make him miss 15 punches: slip, duck and lean. You must still be standing at the end. Two rounds.", opp: { lvl: 35, style: "swarmer", chin: 96 }, rounds: 2, money: 250, stat: "defense",
-    goal: function (f) { return f.stats.slips + f.stats.ducks >= 15 && standing(f); }, left: function (f) { return "He has missed " + (f.stats.slips + f.stats.ducks) + " of 15."; } },
-  { id: "jabmaster", name: "Jab master", about: "Land at least 25 jabs, and still be standing at the end. Three rounds against an out-boxer with a strong chin.", opp: { lvl: 35, style: "outboxer", chin: 96 }, rounds: 3, money: 300, stat: "speed",
-    goal: function (f) { return standing(f) && landed(f, "jab") >= 25; }, left: function (f) { return "Jabs landed: " + landed(f, "jab") + " of 25."; } },
-  { id: "counter", name: "Counter king", about: "Land 8 counters: make him miss, then punch right away. Three rounds against a counter-puncher.", opp: { lvl: 40, style: "counter" }, rounds: 3, money: 350, stat: "speed",
-    goal: function (f) { return f.stats.counters >= 8; }, left: function (f) { return "Counters: " + f.stats.counters + " of 8."; } },
-  { id: "body", name: "Body snatcher", about: "Land at least 15 body shots, and still be standing at the end. Three rounds against a brawler with a strong chin.", opp: { lvl: 40, style: "brawler", chin: 96 }, rounds: 3, money: 350, stat: "power",
-    goal: function (f) { return standing(f) && landed(f, "body") >= 15; }, left: function (f) { return "Body shots landed: " + landed(f, "body") + " of 15."; } },
-  { id: "untouchable", name: "Untouchable", about: "Win a one-round fight, and get hit cleanly no more than 10 times. Blocked punches do not count.", opp: { lvl: 38, style: "outboxer" }, rounds: 1, money: 400, stat: "defense",
-    goal: function (f) { return won(f) && f.stats.taken <= 10; }, left: function (f) { return "Clean hits on you: " + f.stats.taken + ". No more than 10."; } },
-  { id: "southpaw", name: "Southpaw puzzle", about: "Beat a left-handed boxer. His hooks come from the other side. Four rounds.", opp: { lvl: 42, style: "counter", stance: "southpaw" }, rounds: 4, money: 450, stat: "footwork",
+  { id: "makemiss", name: "Make him miss", about: "Make him miss 12 punches: slip, duck and lean. You must still be standing at the end. Two rounds.", opp: { lvl: 32, style: "swarmer", chin: 96 }, rounds: 2, money: 250, stat: "defense",
+    goal: function (f) { return f.stats.slips + f.stats.ducks >= 12 && standing(f); }, left: function (f) { return "He has missed " + (f.stats.slips + f.stats.ducks) + " of 12."; } },
+  { id: "jabmaster", name: "Jab master", about: "Land at least 20 jabs, and still be standing at the end. Three rounds against an out-boxer with a strong chin.", opp: { lvl: 32, style: "outboxer", chin: 96 }, rounds: 3, money: 300, stat: "speed",
+    goal: function (f) { return standing(f) && landed(f, "jab") >= 20; }, left: function (f) { return "Jabs landed: " + landed(f, "jab") + " of 20."; } },
+  { id: "counter", name: "Counter king", about: "Land 6 counters: make him miss, then punch right away. Three rounds against a counter-puncher.", opp: { lvl: 36, style: "counter" }, rounds: 3, money: 350, stat: "speed",
+    goal: function (f) { return f.stats.counters >= 6; }, left: function (f) { return "Counters: " + f.stats.counters + " of 6."; } },
+  { id: "body", name: "Body snatcher", about: "Land at least 12 body shots, and still be standing at the end. Three rounds against a brawler with a strong chin.", opp: { lvl: 36, style: "brawler", chin: 96 }, rounds: 3, money: 350, stat: "power",
+    goal: function (f) { return standing(f) && landed(f, "body") >= 12; }, left: function (f) { return "Body shots landed: " + landed(f, "body") + " of 12."; } },
+  { id: "untouchable", name: "Untouchable", about: "Win a one-round fight, and get hit cleanly no more than 12 times. Blocked punches do not count.", opp: { lvl: 34, style: "outboxer" }, rounds: 1, money: 400, stat: "defense",
+    goal: function (f) { return won(f) && f.stats.taken <= 12; }, left: function (f) { return "Clean hits on you: " + f.stats.taken + ". No more than 12."; } },
+  { id: "southpaw", name: "Southpaw puzzle", about: "Beat a left-handed boxer. His hooks come from the other side. Four rounds.", opp: { lvl: 38, style: "counter", stance: "southpaw" }, rounds: 4, money: 450, stat: "footwork",
     goal: won, left: function (f) { return "Win the fight."; } },
-  { id: "speed", name: "First-round knockout", about: "Knock him out before the first bell. One round of three minutes.", opp: { lvl: 32, style: "swarmer" }, rounds: 1, roundLen: 180, money: 500, stat: "power",
+  { id: "speed", name: "First-round knockout", about: "Knock him out before the first bell. One round of three minutes.", opp: { lvl: 28, style: "swarmer" }, rounds: 1, roundLen: 180, money: 500, stat: "power",
     goal: byKO, left: function (f) { return "Knock him out in this round."; } },
-  { id: "comeback", name: "Comeback", about: "You start the fight already hurt, with 45 health. Win anyway. Three rounds.", opp: { lvl: 38, style: "brawler" }, rounds: 3, money: 600, stat: "chin",
-    set: function (f) { f.you.hp = 45; f.you.stam = 60; }, goal: won, left: function (f) { return "Win the fight."; } },
-  { id: "chin", name: "Iron chin", about: "A huge puncher with little else. Win, and do not go down once. Four rounds.", opp: { lvl: 42, style: "brawler", power: 88, speed: 35, defense: 30 }, rounds: 4, money: 700, stat: "chin",
+  { id: "comeback", name: "Comeback", about: "You start the fight already hurt, with 55 health. Win anyway. Three rounds.", opp: { lvl: 35, style: "brawler" }, rounds: 3, money: 600, stat: "chin",
+    set: function (f) { f.you.hp = 55; f.you.stam = 70; }, goal: won, left: function (f) { return "Win the fight."; } },
+  { id: "chin", name: "Iron chin", about: "A huge puncher with little else. Win, and do not go down once. Four rounds.", opp: { lvl: 38, style: "brawler", power: 84, speed: 32, defense: 28 }, rounds: 4, money: 700, stat: "chin",
     goal: function (f) { return won(f) && f.you.kdTotal === 0; }, left: function (f) { return f.you.kdTotal ? "You went down. This one is lost, but finish the fight." : "Win, and stay on your feet."; } },
-  { id: "storm", name: "Survive the storm", about: "A world-class swarmer. You do not have to win: just be standing at the final bell. Four rounds.", opp: { lvl: 72, style: "swarmer" }, rounds: 4, money: 900, stat: "stamina",
+  { id: "storm", name: "Survive the storm", about: "A world-class swarmer. You do not have to win: just be standing at the final bell. Four rounds.", opp: { lvl: 68, style: "swarmer" }, rounds: 4, money: 900, stat: "stamina",
     goal: standing, left: function (f) { return "Be standing at the final bell."; } },
-  { id: "legend", name: "The legend", about: "The hardest fight in the game: a world champion at his best. Win. Six rounds.", opp: { lvl: 92, style: "counter", chin: 95 }, rounds: 6, money: 2500, stat: "power",
+  { id: "legend", name: "The legend", about: "The hardest fight in the game: a world champion at his best. Win. Six rounds.", opp: { lvl: 88, style: "counter", chin: 90 }, rounds: 6, money: 2500, stat: "power",
     goal: won, left: function (f) { return "Win the fight."; } }
 ];
 function challenge(id) { for (var i = 0; i < CHALLENGES.length; i++) if (CHALLENGES[i].id === id) return CHALLENGES[i]; return null; }
@@ -631,20 +632,23 @@ var TUTORIAL = [
   { say: "Now defense. Every punch he throws makes a warning sound first. Listen. This sharp snap straight ahead means a jab or a right hand is coming. Slip it: press the Left arrow or the Right arrow.", sound: "cue_straight", pan: 0, want: ["slipL", "slipR"], ok: "Slipped it!", wrong: "For a straight punch, slip with Left or Right arrow." },
   { say: "This swoosh comes from one side. It's a hook. This one comes from your left. Duck under it: press the Down arrow.", sound: "cue_hook", pan: -0.9, want: ["duck"], ok: "Ducked it!", wrong: "For a hook, duck with the Down arrow." },
   { say: "Another hook, from your right this time. Duck.", sound: "cue_hook", pan: 0.9, want: ["duck"], ok: "Good!", wrong: "A hook: Down arrow to duck." },
-  { say: "This rising whoop is an uppercut. Never duck an uppercut: you'd walk right into it. Lean back: press Shift.", sound: "cue_upper", pan: 0, want: ["lean"], ok: "Leaned away from it!", wrong: "For an uppercut, lean back with Shift." },
-  { say: "This low thump is a body shot. Block it: press Space. In a fight you hold Space down to keep your guard up.", sound: "cue_body", pan: 0, want: ["blockOn", "space"], ok: "Blocked!", wrong: "For a body shot, block with Space." },
+  { say: "This rising whoop is an uppercut. Never duck an uppercut: you'd walk right into it. Lean back: press Shift.", sound: "cue_upper", pan: 0, want: ["lean"], ok: "Leaned away from it!", wrong: "For an uppercut, lean back with Shift.",
+    sayD: "This rising whoop is an uppercut. Never duck an uppercut: you'd walk right into it. Lean back: press the Up arrow.", wrongD: "For an uppercut, lean back with the Up arrow." },
+  { say: "This low thump is a body shot. Block it: press Space. In a fight you hold Space down to keep your guard up.", sound: "cue_body", pan: 0, want: ["blockOn", "space"], ok: "Blocked!", wrong: "For a body shot, block with Space.",
+    sayD: "This low thump is a body shot. Block it: press the Down arrow. When a body shot is coming, Down blocks it instead of ducking.", wrongD: "For a body shot, block with the Down arrow." },
   { say: "Here's the secret of boxing: make him miss, then punch right away. That's a counter, and it hits much harder. Slip this jab, then press J at once.", sound: "cue_straight", pan: 0, want: ["slipL", "slipR"], then: ["jab", "cross", "hook", "hook2", "upper", "body"], ok: "Beautiful counter!", wrong: "First slip with Left or Right arrow, then punch." },
   { say: "If you get knocked down, the referee counts to ten. Press Space again and again to get back up before ten. Try it: press Space five times.", want: ["space", "blockOn"], times: 5, ok: "You're up!" },
   { say: "During a fight, S tells you the round, the clock, and both boxers' health and stamina. Press S.", want: ["status"], ok: "In a fight you'd hear it all now." },
   { say: "When you're hurt, C clinches: you hold on, and the referee breaks you up. It buys you a breather. Press C.", want: ["clinch"], ok: "Good. Use it when you're in trouble." },
-  { say: "On Pro and Champion, distance matters. The Up arrow steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press the Up arrow.", want: ["forward"], ok: "You're in close." },
+  { say: "On Pro and Champion, distance matters. The Up arrow steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press the Up arrow.", want: ["forward"], ok: "You're in close.",
+    sayD: "On Pro and Champion, distance matters. Page Up steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press Page Up." },
   { say: "Now let's put it together, slowly. I'll throw six punches at you. Listen for each warning and make me miss.", practice: 6, ok: "" },
   { say: "That's everything! Remember: listen, make him miss, then counter. Watch your stamina. Your trainer will help between rounds, and F1 has all the keys. Let's go win some fights!", done: true }
 ];
-function newTutorial(c) { return { c: c, step: 0, t: 0, phase: "say", wait: 0, count: 0, stage: 0, rng: makeRng(Date.now() & 0x7fffffff), over: false, practice: null, good: 0 }; }
+function newTutorial(c, dodgeArrows) { return { c: c, dodgeArrows: !!dodgeArrows, step: 0, t: 0, phase: "say", wait: 0, count: 0, stage: 0, rng: makeRng(Date.now() & 0x7fffffff), over: false, practice: null, good: 0 }; }
 function tutorialStart(x) { x.step = 0; return tutStep(x); }
 function tutStep(x) {
-  var s = TUTORIAL[x.step], ev = [sayEv(s.say, "trainer", true)];
+  var s = TUTORIAL[x.step], ev = [sayEv(tutSay(x, s), "trainer", true)];
   x.count = 0; x.stage = 0; x.phase = "listen"; x.wait = 0.6;
   if (s.done) { x.over = true; x.c.tutorial = true; ev.push(sndEv("bell", 0, 0.8)); return ev; }
   if (s.practice) { x.practice = { left: s.practice, next: 0, att: null }; x.phase = "practice"; }
@@ -712,10 +716,31 @@ function tutorialArrow(x, dir) {
   var a = x.stage === 1 ? arrowFits(s.then, dir) : arrowFits(s.want, dir);
   return tutorialKey(x, a || (x.step === 0 ? "space" : ARROW_OFFENSE[dir]));
 }
+// ---- Dodge with the arrow keys only (a setting) ----------------------------------------------------------
+// Punches stay on J K U I O M. Left and Right slip, Down ducks (or blocks a body shot that is coming), Up leans back.
+// Shift and Space no longer dodge or block during a round; Page Up steps in, Page Down steps back.
+function stepKey(f) { return f.dodgeArrows ? "Page Up" : "the Up arrow"; }
+function fightDodge(f, dir) {
+  if (f.over || !ARROW_DEFENSE[dir]) return [];
+  if (f.phase !== "round") return fightKey(f, "space");
+  var y = f.you;
+  if (dir === "down" && f.attack && f.attack.kind === "body") { y.block = true; y.blockUntil = f.t + 0.7; return [sndEv("guard", 0, 0.4)]; }
+  return fightKey(f, ARROW_DEFENSE[dir]);
+}
+function tutorialDodge(x, dir) {
+  if (x.over || !ARROW_DEFENSE[dir]) return [];
+  var s = TUTORIAL[x.step], a = ARROW_DEFENSE[dir];
+  if (x.phase === "practice") { var att = x.practice.att; if (dir === "down" && att && att.kind === "body") a = "blockOn"; }
+  else if (dir === "down" && s.sound === "cue_body") a = "blockOn";
+  return tutorialKey(x, a);
+}
+function tutSay(x, s) { return (x.dodgeArrows && s.sayD) || s.say; }
 function tutorialKey(x, a) {
   var s = TUTORIAL[x.step], ev = [];
   if (x.over) return ev;
-  if (a === "repeat") { x.phase = "listen"; x.wait = 0.4; return [sayEv(s.say, "trainer", true)]; }
+  if (a === "repeat") { x.phase = "listen"; x.wait = 0.4; return [sayEv(tutSay(x, s), "trainer", true)]; }
+  // Dodging with the arrows only: Space and Shift do not defend against a punch.
+  if (x.dodgeArrows && a === "space" && (s.sound || x.phase === "practice")) return x.phase === "wait" ? [sndEv("trip", 0, 0.3), sayEv(s.wrongD || s.wrong, "trainer", true)] : ev;
   if (a === "space" && x.step === 0) a = "blockOn";
   if (x.phase === "practice") {
     var p = x.practice; if (!p.att || p.att.done) return ev;
@@ -736,10 +761,13 @@ function tutorialKey(x, a) {
     x.phase = "next"; x.wait = 0.4;
     return s.ok ? [snd, sayEv(s.ok, "trainer", true)] : [snd];
   }
-  if (/^(jab|cross|hook|hook2|upper|body|slipL|slipR|duck|lean|blockOn|space|status|clinch|forward|back)$/.test(a)) return [sndEv("trip", 0, 0.3), sayEv(s.wrong || "Not quite. Listen again: press R to repeat.", "trainer", true)];
+  if (/^(jab|cross|hook|hook2|upper|body|slipL|slipR|duck|lean|blockOn|space|status|clinch|forward|back)$/.test(a)) return [sndEv("trip", 0, 0.3), sayEv((x.dodgeArrows && s.wrongD) || s.wrong || "Not quite. Listen again: press R to repeat.", "trainer", true)];
   return ev;
 }
 function tutorialButtons(x) {
+  if (x.dodgeArrows) return [{ action: "jab", label: "Jab (J)" }, { action: "cross", label: "Right hand (K)" }, { action: "hook", label: "Left hook (U)" }, { action: "upper", label: "Uppercut (O)" }, { action: "body", label: "Body shot (M)" },
+    { action: "slipL", label: "Slip left (Left)" }, { action: "slipR", label: "Slip right (Right)" }, { action: "duck", label: "Duck (Down)" }, { action: "lean", label: "Lean back (Up)" }, { action: "blockOn", label: "Block a body shot (Down)" }, { action: "space", label: "Go on (Space)" },
+    { action: "status", label: "Status (S)" }, { action: "clinch", label: "Clinch (C)" }, { action: "forward", label: "Step in (Page Up)" }, { action: "repeat", label: "Repeat (R)" }];
   return [{ action: "jab", label: "Jab (J)" }, { action: "cross", label: "Right hand (K)" }, { action: "hook", label: "Left hook (U)" }, { action: "upper", label: "Uppercut (O)" }, { action: "body", label: "Body shot (M)" },
     { action: "slipL", label: "Slip left (Left)" }, { action: "slipR", label: "Slip right (Right)" }, { action: "duck", label: "Duck (Down)" }, { action: "lean", label: "Lean back (Shift)" }, { action: "blockOn", label: "Block, or go on (Space)" },
     { action: "status", label: "Status (S)" }, { action: "clinch", label: "Clinch (C)" }, { action: "forward", label: "Step in (Up)" }, { action: "repeat", label: "Repeat (R)" }];
@@ -751,10 +779,11 @@ var HELP_TEXT = [
   "Distance (Pro and Champion): up close, at mid range, or out of range. Only the jab and the right hand reach from mid range. Up arrow steps in, Page Down steps back.",
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
-  "Challenges, key 9 on the home screen: twelve special fights, each with a goal, like a first-round knockout, 15 misses, 25 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
+  "Challenges, key 9 on the home screen: twelve special fights, each with a goal, like a first-round knockout, 12 misses, 20 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
   "The tutorial on the home screen teaches every sound and key, step by step, with your trainer. It is offered before your first fight.",
   "Fight with just the arrow keys: turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab, Up twice quickly a jab and an uppercut, Right a right hand, Left a left hook, and Down a body shot. If you are too far away, you step in by yourself, and when you are down, any arrow helps you up. It works in the gym and the tutorial too.",
+  "Dodge with the arrow keys only: turn it on in Settings. Your punches stay on J, K, U, I, O and M. Left and Right slip, Down ducks a hook, or blocks a body shot when one is coming, and Up leans back from an uppercut. Shift and Space no longer dodge or block. Page Up steps in and Page Down steps back. Space still gets you up and starts the next round.",
   "The announcers' voice, in Settings: the AI voices, a different one for each job; your screen reader's voice, so the calls come through Linda, NVDA, JAWS, Narrator or TalkBack; or the computer's own voice.",
   "Keys anywhere: F1 help, F2 app voice, F3 sounds, F4 crowd, Escape back. Every key also has a button."
 ].join("\n\n");
@@ -763,7 +792,7 @@ return {
   VERSION: VERSION, NAME: NAME, LEVELS: LEVELS, STYLES: STYLES, CIRCUITS: CIRCUITS, GEAR: GEAR, PUNCHES: PUNCHES, DRILLS: DRILLS, HELP_TEXT: HELP_TEXT,
   makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
   setDamage: setDamage, CHALLENGES: CHALLENGES, challenge: challenge, challengeOpponent: challengeOpponent, challengeLines: challengeLines, challengesDone: challengesDone,
-    fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow,
+    fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow, fightDodge: fightDodge, tutorialDodge: tutorialDodge,
   newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,
   newDrill: newDrill, drillStart: drillStart, drillTick: drillTick, drillKey: drillKey, drillButtons: drillButtons,
   TUTORIAL: TUTORIAL, newTutorial: newTutorial, tutorialStart: tutorialStart, tutorialTick: tutorialTick, tutorialKey: tutorialKey, tutorialButtons: tutorialButtons

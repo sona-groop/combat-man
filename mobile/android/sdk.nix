@@ -13,6 +13,6 @@ let
     includeNDK = false;
   };
 in pkgs.mkShell {
-  packages = [ pkgs.python3 pkgs.zip pkgs.jdk17 android.androidsdk ];
+  packages = [ pkgs.python3 pkgs.zip pkgs.unzip pkgs.jdk17 android.androidsdk ];
   ANDROID_HOME = "${android.androidsdk}/libexec/android-sdk";
 }

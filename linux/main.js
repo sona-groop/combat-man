@@ -45,7 +45,7 @@ const ROLES = [
 const PIPER_VOICES = [["en_US-ryan-high", "Ryan, United States"], ["en_US-joe-medium", "Joe, United States"], ["en_US-hfc_male-medium", "Hal, United States"], ["en_US-kristin-medium", "Kristin, United States"],
   ["en_US-lessac-medium", "Lessac, United States"], ["en_US-amy-medium", "Amy, United States"], ["en_US-hfc_female-medium", "Faith, United States"], ["en_GB-alan-medium", "Alan, England"],
   ["en_GB-northern_english_male-medium", "Northern English man"], ["en_GB-cori-high", "Cori, England"]];
-const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, speakMenus: null, announcers: true, piper: true, voiceKind: "", arrows: false, voices: {}, callRate: 1, rate: 1,
+const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, speakMenus: null, announcers: true, piper: true, voiceKind: "", arrows: false, dodgeArrows: false, voices: {}, callRate: 1, rate: 1,
   sounds: true, volume: 85, crowd: true, crowdVolume: 40, music: true, pictures: true, large: false, contrast: false };
 function fill(s) {
   s = s && typeof s === "object" ? s : {};
@@ -438,7 +438,7 @@ class Win {
   }
   startFight(opp, sparring, quick, challenge) {
     this.speaker.stop(); this.booth.stop(); this.drill = null;
-    const f = KO.newFight(this.career, opp, { level: this.S.level, roundLen: this.S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, seed: (Date.now() & 0x7fffffff) || 1 });
+    const f = KO.newFight(this.career, opp, { level: this.S.level, roundLen: this.S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, dodgeArrows: this.dodging(), seed: (Date.now() & 0x7fffffff) || 1 });
     f.quick = !!quick; this.fight = f;
     this.arena("fight", f.sparring ? "Sparring" : f.you.s.name + " against " + f.them.s.name, () => KO.fightButtons(f), (p, w, h) => KOD.ring(p, f, w, h, this.S.contrast),
       this.button("_Leave the fight (Escape)", () => this.leaveFight()), () => this.leaveFight());
@@ -465,7 +465,7 @@ class Win {
   }
   startTutorial(after) {
     this.speaker.stop(); this.booth.stop(); this.fight = null; this.drill = null;
-    const x = KO.newTutorial(this.career); x.after = after; this.tut = x;
+    const x = KO.newTutorial(this.career, this.dodging()); x.after = after; this.tut = x;
     const flow = new Gtk.FlowBox({ selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 2, homogeneous: true });
     this.liveButtonsFor = () => KO.tutorialButtons(x);
     this.liveButtons = KO.tutorialButtons(x).map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); return b; });
@@ -537,7 +537,8 @@ class Win {
     this.page("settings", "Settings", [first, this.choose("_Round length:", [[60, "1 minute"], [120, "2 minutes"], [180, "3 minutes, like the pros"]], S.roundLen, v => { S.roundLen = +v; }),
       this.check("_Announcers and the referee speak", S.announcers, v => { S.announcers = v; }), piperNote,
       this.choose("Announcers' _voice:", [["piper", "AI voices (Piper), a different voice for each job"], ["reader", "Your screen reader's voice"], ["system", "The computer's voice"]], S.voiceKind, v => { S.voiceKind = v; S.piper = v === "piper"; this.booth.stop(); this.booth.add(v === "reader" ? "Your screen reader now calls the fight." : v === "system" ? "The computer's voice now calls the fight." : "The AI voices now call the fight.", "pbp"); }),
-      this.check("Fight with just the _arrow keys: when a punch is coming they defend, otherwise they punch", S.arrows, v => { S.arrows = v; this.say(v ? "Arrows only. When a punch is coming: Left and Right slip, Down ducks or blocks, Up leans back. Otherwise: Up jab, Up twice an uppercut, Right a right hand, Left a left hook, Down a body shot." : "All the keys again.", true); })]
+      this.check("Fight with just the _arrow keys: when a punch is coming they defend, otherwise they punch", S.arrows, v => { S.arrows = v; this.say(v ? "Arrows only. When a punch is coming: Left and Right slip, Down ducks or blocks, Up leans back. Otherwise: Up jab, Up twice an uppercut, Right a right hand, Left a left hook, Down a body shot." : "All the keys again.", true); }),
+      this.check("_Dodge with the arrow keys only: punches stay on J K U I O M, Shift and Space no longer dodge or block", S.dodgeArrows, v => { S.dodgeArrows = v; this.say(v ? "Dodge with the arrows only. Left and Right slip, Down ducks, or blocks a body shot when one is coming, Up leans back. Page Up steps in, Page Down steps back." + (S.arrows ? " Fighting with just the arrow keys is also on, and it comes first." : "") : "Shift and Space dodge and block again.", true); })]
       .concat(ROLES.map(r => this.choose(r.name + "'s voice:", PIPER_VOICES, S.voices[r.id], v => { S.voices[r.id] = v; this.booth.add("This is " + r.name.toLowerCase() + ".", r.id); })),
         [this.choose("Announcers' _speed:", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Very fast"]], S.callRate, v => { S.callRate = +v; }),
           this.check("Sound _effects", S.sounds, v => { S.sounds = v; }), this.choose("Sound v_olume:", [[50, "Quiet"], [70, "Medium"], [85, "Loud"], [100, "Loudest"]], S.volume, v => { S.volume = +v; this.sounds.play("hit_head"); }),
@@ -555,10 +556,12 @@ class Win {
     this.say("Help. Press Shift Tab to read it, or Escape to go back.", true);
   }
   // ---- Keys
+  // Dodge with the arrow keys only. Fighting with just the arrow keys comes first when both are on.
+  dodging() { return !!this.S.dodgeArrows && !this.S.arrows; }
   onKey(ev, down) {
     const name = Gdk.keyval_name(ev.get_keyval()[1]) || "", S = this.S;
     const live = this.pageId === "fight" || this.pageId === "drill" || this.pageId === "tutorial";
-    if (!down) { if (live && name === "space" && this.fight && this.fight.phase === "round") { this.key("blockOff"); return true; } return false; }
+    if (!down) { if (live && name === "space" && this.fight && this.fight.phase === "round" && !this.dodging()) { this.key("blockOff"); return true; } return false; }
     if (name === "F1") { this.helpPage(); return true; }
     if (name === "F2") { S.speech = !S.speech; this.persist(); this.speaker.say(S.speech ? "App voice on." : "App voice off.", true, S.rate); return true; }
     if (name === "F3") { S.sounds = !S.sounds; this.persist(); this.say(S.sounds ? "Sounds on." : "Sounds off.", true); return true; }
@@ -575,6 +578,12 @@ class Win {
     if (this.held && this.held === name) return true;   // a key held down repeats; count it once
     this.held = name; GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => { this.held = null; return false; });
     if (S.arrows && /^(Up|Down|Left|Right)$/.test(k)) { const dir = k.toLowerCase(); this.run(this.fight ? KO.fightArrow(this.fight, dir) : this.drill ? KO.drillArrow(this.drill, dir) : KO.tutorialArrow(this.tut, dir)); return true; }
+    if (this.dodging() && !this.drill) {
+      if (/^(Up|Down|Left|Right)$/.test(k)) { const dir = k.toLowerCase(); this.run(this.fight ? KO.fightDodge(this.fight, dir) : KO.tutorialDodge(this.tut, dir)); return true; }
+      if (k === "Shift_L" || k === "Shift_R") return true;
+      if (k === "Page_Up") { this.key("forward"); return true; }
+      if (k === "space" || k === "Return" || k === "KP_Enter") { this.key("space"); return true; }
+    }
     if (k === "space" || k === "Return" || k === "KP_Enter") { this.key(this.fight && this.fight.phase === "round" && k === "space" ? "blockOn" : "space"); return true; }
     if (this.tut && k === "r") { this.key("repeat"); return true; }
     const map = { j: "jab", k: "cross", u: "hook", i: "hook2", o: "upper", m: "body", c: "clinch", s: "status", Left: "slipL", Right: "slipR", Down: "duck", Up: "forward", Page_Down: "back", Shift_L: "lean", Shift_R: "lean" };
@@ -621,6 +630,21 @@ async function selfTest(w) {
   w.challengeButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
   for (let i = 0; i < 6000 && !g.over; i++) { w.booth.stop(); if (g.phase !== "round" && g.phase !== "down") w.run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) w.key("space"); if (i % 5 === 0) w.key(["jab", "cross", "hook", "body"][i % 4]); await pause(10); }
   must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId);
+  // Dodge with the arrow keys only, through the real key handler: Shift and Space do nothing in a round.
+  const press = name => { w.held = null; const kv = Gdk.keyval_from_name(name); return w.onKey({ get_keyval: () => [true, kv], get_state: () => [true, 0] }, true); };
+  w.S.dodgeArrows = true; w.startFight(KO.nextOpponent(w.career), false); const h = w.fight; h.roundLen = 10; h.rounds = 2;
+  must(h.dodgeArrows && KO.fightButtons(h)[9].label === "Lean back (Up)", "the fight knows about arrow dodging");
+  let tested = false, dodged = 0;
+  for (let i = 0; i < 6000 && !h.over; i++) {
+    w.booth.stop(); if (h.phase !== "round" && h.phase !== "down") w.run(KO.fightTick(h, 0.5, false));
+    if (h.phase === "down" && h.down && h.down.mine) press("space");
+    else if (h.attack && !h.you.def && !h.you.block && h.attack.at - h.t < 0.3) {
+      if (!tested) { press("Shift_L"); press("space"); must(!h.you.def && !h.you.block, "Shift and Space do not dodge or block"); tested = true; }
+      press(h.attack.kind === "upper" ? "Up" : h.attack.kind === "jab" ? "Left" : h.attack.kind === "cross" ? "Right" : "Down"); if (h.you.def || h.you.block) dodged++;
+    } else if (i % 7 === 0) press("jkuiom"[i % 6]);
+    await pause(10);
+  }
+  must(h.over && tested && dodged > 3, "a whole fight dodging with just the arrows"); w.S.dodgeArrows = false; await pause(2700);
   // The real recordings are found in www/sounds, for every recorded sound.
   for (const n of SK.RECORDED) must(w.sounds.path(n).indexOf("/www/sounds/") >= 0 && w.sounds.has(n), "the recording " + n);
   w.quickPage(); w.settingsPage(); w.helpPage(); w.homePage();

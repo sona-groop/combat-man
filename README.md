@@ -63,11 +63,11 @@ goal you earn money and one of your stats goes up by 2. They do not count on you
 and you can try each one again and again. S in the fight tells how far you are.
 
 1. First knockout: knock out an easy opponent.
-2. Make him miss 15 punches, and still be standing at the end.
-3. Jab master: land 25 jabs.
-4. Counter king: land 8 counters against a counter-puncher.
-5. Body snatcher: land 15 body shots.
-6. Untouchable: win a one-round fight, hit cleanly no more than 10 times.
+2. Make him miss 12 punches, and still be standing at the end.
+3. Jab master: land 20 jabs.
+4. Counter king: land 6 counters against a counter-puncher.
+5. Body snatcher: land 12 body shots.
+6. Untouchable: win a one-round fight, hit cleanly no more than 12 times.
 7. Southpaw puzzle: beat a left-handed boxer.
 8. First-round knockout, in one three-minute round.
 9. Comeback: start already hurt, and win.
@@ -84,6 +84,15 @@ blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab (U
 quickly: a jab and an uppercut), Right a right hand, Left a left hook, and Down a body shot.
 Too far away? You step in by yourself. Knocked down? Any arrow helps you up. It works in the
 gym drills and the tutorial too.
+
+## Dodge with the arrow keys only
+
+A second setting, for players who want every dodge on the arrows but punch with the letters.
+Your punches stay on J, K, U, I, O and M. Left and Right slip, Down ducks a hook, or blocks a
+body shot when one is coming, and Up leans back from an uppercut. Shift and Space no longer
+dodge or block. Page Up steps in and Page Down steps back. Space still gets you up after a
+knockdown and starts the next round. The tutorial and the help follow the setting. If both
+arrow settings are on, fighting with just the arrow keys comes first.
 
 ## The voices and the sounds
 
@@ -114,7 +123,8 @@ players see the ring, both boxers, health and stamina bars, and the round clock.
 
 - **Windows:** `CombatMan-Setup.exe`, or unzip `CombatMan-Windows.zip` and run `CombatMan.exe`.
 - **Android:** `CombatMan.apk`.
-- **Linux:** download `CombatMan-Linux-Installer.sh` and run `bash CombatMan-Linux-Installer.sh`.
+- **Linux:** download `CombatMan-Linux-Installer.sh` and run `bash CombatMan-Linux-Installer.sh`. It
+  installs the newest release from whichever copy of the game on GitHub has it.
   It works on Arch, Debian, Ubuntu, Fedora and NixOS (Sona). Or unpack
   `CombatMan-Linux.tar.gz` and run `combat-man` inside it.
 

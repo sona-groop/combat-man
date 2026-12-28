@@ -31,7 +31,7 @@ const ROLES = [
 const PIPER_VOICES = [["en_US-ryan-high", "Ryan, United States"], ["en_US-joe-medium", "Joe, United States"], ["en_US-hfc_male-medium", "Hal, United States"], ["en_US-kristin-medium", "Kristin, United States"],
   ["en_US-lessac-medium", "Lessac, United States"], ["en_US-amy-medium", "Amy, United States"], ["en_US-hfc_female-medium", "Faith, United States"], ["en_GB-alan-medium", "Alan, England"],
   ["en_GB-northern_english_male-medium", "Northern English man"], ["en_GB-cori-high", "Cori, England"]];
-const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, announcers: true, piper: true, voiceKind: "", arrows: false, voices: {}, phoneVoices: {}, callRate: 1, rate: 1,
+const DEFAULTS = { level: "Rookie", roundLen: 120, speech: true, announcers: true, piper: true, voiceKind: "", arrows: false, dodgeArrows: false, voices: {}, phoneVoices: {}, callRate: 1, rate: 1,
   sounds: true, volume: 85, crowd: true, crowdVolume: 40, music: true, pictures: true, large: false, contrast: false };
 function fill(s) { s = s && typeof s === "object" ? s : {}; for (const k in DEFAULTS) if (!(k in s) || typeof s[k] !== typeof DEFAULTS[k]) s[k] = JSON.parse(JSON.stringify(DEFAULTS[k])); ROLES.forEach(r => { if (!s.voices[r.id]) s.voices[r.id] = r.voice; }); if (["piper", "reader", "system"].indexOf(s.voiceKind) < 0) s.voiceKind = s.piper === false || !window.AppHost ? "system" : "piper"; return s; }
 let S, career = null, firstRun = false;
@@ -247,7 +247,7 @@ function quickPage() {
 let fight = null, drill = null, tut = null, timer = 0, lastT = 0, canvas = null, buttons = [];
 function startFight(opp, sparring, quick, challenge) {
   hush(); booth.stop();
-  fight = KO.newFight(career, opp, { level: S.level, roundLen: S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, seed: (Date.now() & 0x7fffffff) || 1 });
+  fight = KO.newFight(career, opp, { level: S.level, roundLen: S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, dodgeArrows: dodging(), seed: (Date.now() & 0x7fffffff) || 1 });
   fight.quick = !!quick;
   warm(SK.SOUND_NAMES.filter(n => /^whiff/.test(n)));
   fightPage();
@@ -279,7 +279,7 @@ function beforeFight(go) {
 }
 function startTutorial(after) {
   hush(); booth.stop(); fight = null; drill = null;
-  tut = KO.newTutorial(career); tut.after = after || homePage; loadAllRecorded();
+  tut = KO.newTutorial(career, dodging()); tut.after = after || homePage; loadAllRecorded();
   const row = el("div", { cls: "row" });
   buttons = KO.tutorialButtons(tut).map((def, i) => { const b = el("button", { type: "button", on: () => act(i) }); b.appendChild(el("span", { text: def.label })); row.appendChild(b); return b; });
   canvas = null;
@@ -372,6 +372,7 @@ async function settingsPage() {
     choose("Announcers' voice", (WINDOWS ? [["piper", "AI voices (Piper), a different voice for each job"]] : []).concat([["reader", "Your screen reader's voice"], ["system", ANDROID ? "The phone's voices" : "The computer's voices"]]), S.voiceKind,
       v => { S.voiceKind = v; S.piper = v === "piper"; booth.stop(); booth.add(v === "reader" ? "Your screen reader now calls the fight." : v === "piper" ? "The AI voices now call the fight." : "These voices now call the fight.", "pbp"); }),
     check("Fight with just the arrow keys: when a punch is coming they defend, otherwise they punch", S.arrows, v => { S.arrows = v; say(v ? "Arrows only. When a punch is coming: Left and Right slip, Down ducks or blocks, Up leans back. Otherwise: Up jab, Up twice an uppercut, Right a right hand, Left a left hook, Down a body shot." : "All the keys again.", true); }),
+    check("Dodge with the arrow keys only: punches stay on J K U I O M, Shift and Space no longer dodge or block", S.dodgeArrows, v => { S.dodgeArrows = v; say(v ? "Dodge with the arrows only. Left and Right slip, Down ducks, or blocks a body shot when one is coming, Up leans back. Page Up steps in, Page Down steps back." + (S.arrows ? " Fighting with just the arrow keys is also on, and it comes first." : "") : "Shift and Space dodge and block again.", true); }),
     ...voiceRows,
     choose("Announcers' speed", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Very fast"]], S.callRate, v => { S.callRate = +v; }),
     check("Sound effects", S.sounds, v => { S.sounds = v; }), choose("Sound volume", [[50, "Quiet"], [70, "Medium"], [85, "Loud"], [100, "Loudest"]], S.volume, v => { S.volume = +v; play("hit_head"); }),
@@ -388,6 +389,8 @@ function helpPage() {
   say("Help. Use Tab or your screen reader to read it. Escape goes back.", true);
 }
 
+// Dodge with the arrow keys only. Fighting with just the arrow keys comes first when both are on.
+function dodging() { return !!S.dodgeArrows && !S.arrows; }
 // ---- Keys --------------------------------------------------------------------------------------------------------------------
 const FIGHT_KEYS = { j: "jab", k: "cross", u: "hook", i: "hook2", o: "upper", m: "body", c: "clinch", s: "status", ArrowLeft: "slipL", ArrowRight: "slipR", ArrowDown: "duck", ArrowUp: "forward", PageDown: "back", Shift: "lean" };
 document.addEventListener("keydown", ev => {
@@ -403,10 +406,16 @@ document.addEventListener("keydown", ev => {
   if (ev.repeat) { ev.preventDefault(); return; }
   if (tut && k === "r") { ev.preventDefault(); key("repeat"); return; }
   if (S.arrows && /^Arrow(Up|Down|Left|Right)$/.test(k)) { ev.preventDefault(); const dir = k.slice(5).toLowerCase(); run(fight ? KO.fightArrow(fight, dir) : drill ? KO.drillArrow(drill, dir) : KO.tutorialArrow(tut, dir)); return; }
+  if (dodging() && !drill) {
+    if (/^Arrow(Up|Down|Left|Right)$/.test(k)) { ev.preventDefault(); const dir = k.slice(5).toLowerCase(); run(fight ? KO.fightDodge(fight, dir) : KO.tutorialDodge(tut, dir)); return; }
+    if (k === "Shift") { ev.preventDefault(); return; }
+    if (k === "PageUp") { ev.preventDefault(); key("forward"); return; }
+    if (k === " " || k === "Enter") { ev.preventDefault(); key("space"); return; }
+  }
   if (k === " " || k === "Enter") { ev.preventDefault(); if (fight && fight.phase === "round" && k === " ") key("blockOn"); else key("space"); return; }
   const a = FIGHT_KEYS[k]; if (a) { ev.preventDefault(); key(a); }
 });
-document.addEventListener("keyup", ev => { if (ev.key === " " && fight && pageId === "fight") { ev.preventDefault(); key("blockOff"); } });
+document.addEventListener("keyup", ev => { if (ev.key === " " && fight && pageId === "fight" && !dodging()) { ev.preventDefault(); key("blockOff"); } });
 window.appBack = () => { if (backFn) { backFn(); return true; } return false; };
 window.appPause = () => { if (fight && !fight.over) leaveFight(); };
 
@@ -456,6 +465,23 @@ window.appSelfTest = async () => {
     await wait(10);
   }
   must(fight && fight.over && fight.you.thrown > thrown0 + 5, "a whole fight with just the arrows"); await wait(2700); S.arrows = false;
+  // Dodge with the arrow keys only: Shift and Space do nothing in a round, the arrows dodge, J K U I O M punch.
+  S.dodgeArrows = true; startFight(Object.assign(KO.newOpponent(KO.makeRng(4), 25, {}), { circuit: 0 }), false, true); fight.roundLen = 8;
+  must(fight.dodgeArrows && KO.fightButtons(fight)[9].label === "Lean back (Up)", "the fight knows about arrow dodging");
+  const dodge2 = { jab: "ArrowLeft", cross: "ArrowRight", hook: "ArrowDown", hook2: "ArrowDown", upper: "ArrowUp", body: "ArrowDown" };
+  let lastB = 0, tested = false, dodged = 0;
+  for (let i = 0; i < 12000 && fight && !fight.over; i++) {
+    const f = fight;
+    if (f.phase !== "round" && f.phase !== "down") run(KO.fightTick(f, 0.5, false));
+    if (f.phase === "down" && f.down && f.down.mine) press(" ");
+    else if (f.attack && !f.you.def && !f.you.block && f.attack.at - f.t < 0.3) {
+      if (!tested) { press("Shift"); press(" "); must(!f.you.def && !f.you.block, "Shift and Space do not dodge or block"); tested = true; }
+      press(dodge2[f.attack.kind]); if (f.you.def || f.you.block) dodged++;
+    }
+    else if (!f.attack && f.phase === "round" && f.t - lastB > 0.6) { lastB = f.t; press("jkuiom"[i % 6]); }
+    await wait(10);
+  }
+  must(fight && fight.over && tested && dodged > 3, "a whole fight dodging with just the arrows"); await wait(2700); S.dodgeArrows = false;
   S.voiceKind = "reader"; booth.stop(); await wait(50); booth.add("He's down!", "pbp"); await wait(300); must($("announce").textContent.trim() === "He's down!", "the screen reader's voice gets the call");
   // The recorded sounds: every file can be read and decoded as uncompressed 24-bit, 48,000 Hz stereo.
   for (const n of SK.RECORDED) {

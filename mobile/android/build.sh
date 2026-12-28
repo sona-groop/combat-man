@@ -8,20 +8,22 @@ set -euo pipefail
 cd "$(dirname "$0")"
 BT=$ANDROID_HOME/build-tools/35.0.0
 JAR=$ANDROID_HOME/platforms/android-35/android.jar
-VERSION_CODE=${VERSION_CODE:-7}
-VERSION_NAME=${VERSION_NAME:-1.4.0}
+VERSION_CODE=${VERSION_CODE:-8}
+VERSION_NAME=${VERSION_NAME:-1.4.1}
 rm -rf build && mkdir -p build/gen build/classes build/dex build/assets
 cp -rL ../../www build/assets/www
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --java build/gen -A build/assets \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
+  --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" -0 wav \
   -o build/unsigned.apk build/res.zip
 javac -nowarn --release 8 -encoding UTF-8 -classpath "$JAR" \
   -d build/classes $(find src build/gen -name '*.java')
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+# The recorded sounds stay exactly as they are: stored in the APK, not zip-packed.
+if unzip -v build/aligned.apk 'assets/www/sounds/*.wav' | grep '\.wav$' | grep -qv ' Stored '; then echo "A sound is packed in the APK" >&2; exit 1; fi
 if [ ! -f release.keystore ]; then
   PASS=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
   echo "$PASS" > release.keystore.password

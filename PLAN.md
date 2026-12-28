@@ -1,0 +1,64 @@
+# Combat Man: plan for the next versions
+
+Asked by Josh on 2026-12-28. Each step is its own version, released to all three copies
+(jhdrummer3, Carol's copy, Sona Groop through a pull request) with the Windows, Linux and
+Android files, and tested the same way as before (rules tests, Linux and Windows self-tests
+on hidden screens, the Linux download on five Linux families).
+
+Inspiration from mixed martial arts games in general (UFC and Ultimate Fighter style), but
+everything is our own: no real fighters, no UFC or Octagon names, no sounds or music taken from
+those games. Their sounds belong to their makers. Every recording stays CC0, uncompressed.
+
+## Step 1 (1.4.1): easier challenges, dodging with the arrows only, sounds
+
+- Challenges a little easier: each goal a bit smaller (for example 12 misses instead of 15,
+  20 jabs instead of 25, 6 counters instead of 8, 12 body shots instead of 15, 12 clean hits
+  instead of 10), and each opponent a little weaker.
+  Done: the computer player wins each challenge more often than before, measured before and after.
+- New setting, "Dodge with the arrow keys only". Left and Right slip. Down ducks a hook, or
+  blocks a body shot when one is coming. Up leans back from an uppercut. Shift and Space no
+  longer dodge or block, so every dodge is on the arrows. Stepping in and out moves to Page Up
+  and Page Down. Punches stay on J, K, U, I, O and M. The tutorial and help follow the setting.
+  Done: a test fights a whole fight dodging only with arrows, and Shift and Space do nothing.
+- Sounds: they are already fully uncompressed (24-bit, 48,000 Hz, about 2,300 kbps; the original
+  recordings are no better than that, so more would only make files bigger). The one change: the
+  Android app stores the sound files unpacked, so the phone reads them straight away.
+  Done: the APK lists the sound files as stored, not packed.
+- The Linux installer on the release page takes the newest version from any of the three copies,
+  not the first copy it finds. Per Josh's rule, the same fix goes into Sona Ballpark, Talking News,
+  Sibling Torment and Sona Daily Wisdom, each released.
+  Done: an installer test picks the newest version when one copy is behind.
+
+## Step 2 (1.5.0): the Dojo, with Karate and Jiu-Jitsu tabs
+
+- A new home screen choice, the Dojo, with three tabs: Karate, Jiu-Jitsu, and Mixed Martial Arts.
+- Karate tab: lessons with a sensei, step by step like the boxing tutorial (stance, front kick,
+  roundhouse kick, side kick, low, middle and high blocks, the counter after a block), drills
+  (kick on the pad on the beat, block the sensei's strikes by sound), and point-fighting bouts.
+  Each new kick has its own warning sound when the opponent throws it.
+- Jiu-Jitsu tab: lessons (guard, mount, side control, the back; escapes; armbar, rear-naked choke,
+  triangle, kimura; tapping out), drills (escape on the beat, hold the choke as the tone rises),
+  and rolling matches that end by submission or points.
+- New skills on your boxer: Kicks (Karate) and Grappling (Jiu-Jitsu), raised by the lessons and
+  drills, and shown in your profile.
+  Done: every lesson and drill can be finished with the keys and with the arrows only; a test
+  plays each one; the Linux and Windows self-tests open both tabs.
+
+## Step 3 (1.6.0): Mixed Martial Arts, a skill you learn
+
+- The Mixed Martial Arts tab unlocks when you have passed the first Karate and Jiu-Jitsu lessons.
+  Its lessons put it together: kicks, takedowns, the sprawl (Down arrow when he shoots for your
+  legs), getting up, ground and pound, submissions, and fighting against the cage.
+- MMA fights in a cage: three 5-minute rounds (five for a title), punches, kicks, takedowns and a
+  ground game by sound, the referee stopping it for a knockout, a technical knockout or a
+  submission (the tap), or the judges' cards.
+- An MMA career beside the boxing one: a regional cage show, the national rankings and a world
+  MMA title, with its own opponents (strikers, wrestlers, jiu-jitsu experts, all-rounders), and
+  MMA challenges.
+- Real recorded sounds for kicks, takedowns on the mat and the cage, CC0, uncompressed.
+  Done: tests fight whole MMA fights ending each way; the tutorial teaches every new sound and key.
+
+## Keys
+
+New keys are checked against Linda's, Orca's and the Sona desktop's keys before they are used.
+Every key also has a button, as now.
