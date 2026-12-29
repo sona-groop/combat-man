@@ -265,11 +265,24 @@ Object.keys(PUNCH).forEach(function (name, i) {
 });
 [0, 1, 2].forEach(function (k) { MAKERS["whiff" + (k ? "_" + (k + 1) : "")] = function () { seed = 37 + k * 5; return miss(k); }; });
 MAKERS.bell_end = function () { return MAKERS.bell(); };
+// Backups for the recorded kicks, takedowns and cage (1.6.0), and the cage warnings.
+MAKERS.kick_2 = function () { seed = 191; return mix(slap(800, 0.22), thump(95, 20, 0.5, 0.3), 0.9); };
+MAKERS.kick_3 = function () { seed = 193; return mix(slap(1000, 0.22), thump(115, 20, 0.5, 0.3), 0.9); };
+MAKERS.takedown = function () { seed = 197; return mix(thump(60, 9, 1.0, 0.9), slap(500, 0.3), 0.5); };
+MAKERS.takedown_2 = function () { seed = 199; return mix(thump(55, 8, 1.0, 0.9), slap(450, 0.3), 0.5); };
+MAKERS.takedown_3 = function () { seed = 211; return mix(thump(65, 10, 1.0, 0.9), slap(550, 0.3), 0.5); };
+MAKERS.cage = function () { var b = buf(1.0); seed = 223; for (var k = 0; k < 18; k++) { var s0 = Math.floor(rnd() * 0.7 * RATE), f = 1800 + rnd() * 3000; for (var i = 0; i < 4000; i++) { var t = i / RATE; put(b, s0 + i, Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 40) * 0.25 + noise() * Math.exp(-t * 90) * 0.2, 0); } } return b; };
+MAKERS.cage_2 = function () { return MAKERS.cage(); };
+// The MMA warnings: he shoots for your legs (a fast low rush of feet), and a punch coming down at you on the ground.
+MAKERS.cue_shoot = function () { seed = 227; var b = buf(0.4); [0, 0.09, 0.18].forEach(function (at, k) { var s0 = Math.floor(at * RATE), lp = lowpass(700); for (var i = 0; i < 3500; i++) put(b, s0 + i, lp(noise()) * Math.exp(-i / 700) * (0.8 + k * 0.3), 0); }); return mix(b, whoosh(0.4, 200, 700, 1.5), 0.6); };
+MAKERS.cue_gnp = function () { seed = 229; return mix(whoosh(0.22, 1600, 400, 2), thump(90, 25, 0.3, 0.15), 0.4); };
 var SOUND_NAMES = Object.keys(MAKERS);
 // Real recordings (1.3.1; misses and footsteps 1.3.2): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
 // (BigSoundBank.com) by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
 // here is only a backup, for when a file cannot be read.
-var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"]);
+var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"],
+  // 1.6.0: kicks, takedowns, the mat and the cage.
+  ["kick", "kick_2", "kick_3", "takedown", "takedown_2", "takedown_3", "mat", "cage", "cage_2"]);
 var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a sharp snap from straight ahead: a jab or right hand is coming, slip or block", cue_hook: "a swoosh from one side: a hook is coming from that side, duck",
   cue_upper: "a rising whoop: an uppercut is coming, lean back", cue_body: "a low thump: a body shot is coming, block", whiff: "a punch misses", block: "a punch hits the gloves",
   hit_jab: "a jab lands", hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
@@ -277,11 +290,14 @@ var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a shar
   cue_high: "in the Dojo, a high bright snap: a punch to your head, block high", cue_front: "a thrusting whoosh: a front kick, middle block",
   cue_round: "a wide swoosh from one side: a roundhouse kick to the head, block high", cue_low: "a low swish along the floor: a low kick, block low",
   cue_slide: "the gi sliding on one side: he is passing or moving around you, frame and shrimp toward it", cue_rumble: "a low rumble: he is loading a sweep or a bridge, keep your base",
-  cue_squeeze: "a rising creak: a submission is coming, escape", kick: "a kick lands", mat: "bodies hit the mat", cloth: "grips and the gi", tap: "a tap out" };
+  cue_squeeze: "a rising creak: a submission is coming, escape", kick: "a kick lands", mat: "bodies hit the mat", cloth: "grips and the gi", tap: "a tap out",
+  kick_2: "a kick lands", kick_3: "a kick lands", takedown: "a takedown: bodies slam onto the mat", cage: "the cage rattles: someone is pressed against it",
+  cue_shoot: "in the cage, a fast low rush of feet: he shoots for a takedown, sprawl with the Down arrow", cue_gnp: "on the ground, a punch coming down at you: cover up with the Up arrow" };
 var LEVEL = { crowd: 0.3, cheer: 0.7, cheer_big: 0.9, ooh: 0.45, click: 0.3, bell: 0.8, cue_straight: 0.75, cue_hook: 0.8, cue_upper: 0.75, cue_body: 0.85, whiff: 0.6, block: 0.8,
   hit_jab: 0.8, hit_head: 0.88, hit_heavy: 0.97, hit_body: 0.93, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
   getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55,
-  cue_high: 0.7, cue_front: 0.8, cue_round: 0.8, cue_low: 0.75, cue_slide: 0.7, cue_rumble: 0.85, cue_squeeze: 0.75, kick: 0.9, mat: 0.9, cloth: 0.45, tap: 0.85 };
+  cue_high: 0.7, cue_front: 0.8, cue_round: 0.8, cue_low: 0.75, cue_slide: 0.7, cue_rumble: 0.85, cue_squeeze: 0.75, kick: 0.9, mat: 0.9, cloth: 0.45, tap: 0.85,
+  takedown: 0.95, cage: 0.7, cue_shoot: 0.85, cue_gnp: 0.8 };
 function normalize(b, peak) {
   var m = 0; for (var i = 0; i < b.l.length; i++) m = Math.max(m, Math.abs(b.l[i]), Math.abs(b.r[i]));
   if (m > 0) { var k = peak / m; for (var j = 0; j < b.l.length; j++) { b.l[j] *= k; b.r[j] *= k; } }

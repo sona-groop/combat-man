@@ -63,8 +63,31 @@ function drill(p, d, w, h, contrast) {
   p.text(d.phase === "intro" ? "PRESS SPACE" : left + " s", 20, 40, 26, GOLD);
   p.text("Score " + (Math.round(d.score * 10) / 10) + " of " + d.tries, w - 20 - 160, 40, 20, WHITE);
 }
+// The cage (1.6.0): the fence, the two fighters where the fight is, and both of their bars.
+function cage(p, s, w, h, contrast) {
+  var fl = h - 50, pos = s.pos, y = s.you, b = s.them, line = contrast ? [0.45, 0.45, 0.45] : [0.32, 0.34, 0.38];
+  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.07, 0.07, 0.1]);
+  for (var i = -4; i < w / 40 + 1; i++) { p.line(i * 40, fl, i * 40 + 160, fl - 210, line, 1.5); p.line(i * 40 + 160, fl, i * 40, fl - 210, line, 1.5); }
+  p.rect(0, fl - 216, w, 8, RED); p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : [0.75, 0.76, 0.8]);
+  var bottom = /^(guard|sidebot|mounted|backbot)$/.test(pos), ground = pos !== "stand" && pos !== "cage", hit = s.t < y.busyUntil, his = s.attack && s.attack.at - s.t < 0.2, c = w / 2;
+  if (s.over && s.result !== "draw" && /KO|submission/.test(s.how)) { var lost = s.result === "them"; boxer(p, c - 100, fl, 1, RED, SKIN, lost ? "down" : "idle", 1); boxer(p, c + 100, fl, -1, BLUE, SKIN2, lost ? "idle" : "down", 1); }
+  else if (ground && bottom) { boxer(p, c - 30, fl, 1, RED, SKIN, "down", 1); boxer(p, c + 45, fl, -1, BLUE, SKIN2, his ? "punch" : "duck", 1); }
+  else if (ground) { boxer(p, c + 30, fl, -1, BLUE, SKIN2, "down", 1); boxer(p, c - 45, fl, 1, RED, SKIN, hit ? "punch" : "duck", 1); }
+  else {
+    var x = pos === "cage" ? (s.hold === "you" ? w - 190 : 110) : c - 110, g = pos === "cage" ? 80 : 220;
+    boxer(p, x, fl, 1, RED, SKIN, hit ? "punch" : s.counterUntil > s.t || y.counterUntil > s.t ? "block" : "idle", 1);
+    boxer(p, x + g, fl, -1, BLUE, SKIN2, his ? "punch" : "idle", 1);
+  }
+  if (s.attack) { p.ring(c, fl - 240, 15, GOLD, 4); p.text("!", c, fl - 233, 20, GOLD, "center"); }
+  var m = (s.mine && s.mine.wind) || s.lock;
+  if (m) { var k = Math.min(1, m.t / m.len); p.rect(20, 110, 24, 180, [0.3, 0.3, 0.3]); p.rect(20, 110 + 180 * (1 - k), 24, 180 * k, s.lock ? RED : k > 0.9 ? GREEN : GOLD); }
+  [[y, 20, RED], [b, w - 260, BLUE]].forEach(function (f) { bar(p, f[1], 22, 240, f[0].name, f[0].hp, f[2], contrast); bar(p, f[1], 54, 115, "Stamina", f[0].stam, GREEN, contrast); bar(p, f[1] + 125, 54, 115, "Legs", f[0].legs, GOLD, contrast); });
+  var left = Math.max(0, Math.ceil(s.len - s.clock));
+  p.text("ROUND " + s.round + " OF " + s.rounds, c, 30, 18, contrast ? [1, 1, 0] : GOLD, "center"); p.text(Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + left % 60, c, 62, 26, WHITE, "center");
+}
 // The Dojo (1.5.0): the mat, you and your partner, the score, and the squeeze or wind-up tone.
 function dojo(p, s, w, h, contrast) {
+  if (s.engine && s.kind !== "lesson") { cage(p, s, w, h, contrast); return; }
   var fl = h - 50, jj = s.art === "jiujitsu", you = jj ? [0.95, 0.95, 0.95] : RED, him = BLUE;
   p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.12, 0.1, 0.08]);
   p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : jj ? [0.2, 0.35, 0.6] : [0.78, 0.62, 0.38]);

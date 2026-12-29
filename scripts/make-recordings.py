@@ -36,6 +36,15 @@ ORIGINALS = {
     "0013": ("Cloth", "7427de6e911d52a966c8a1106c160358f8703e71689637b7e86add909a8ff91e"),
     "0165": ("Man footsteps on the wooden floor", "ed4009d9d94b0aa8d87b2ec6209c72edbe8d1ae45b667f2e9a723d3096addad8"),
     "3447": ("Shoe squeak #1", "cb404ed76d3ce76a25bbb1d665fb23ccf4c5a589d61dd3508ec937545bcf3d23"),
+    # The Dojo and the cage (1.6.0).
+    "2452": ("Body fall #1", "4770f7b32fcab7437c5b1ce79b80df592f3ff76885c49c62fb367d74a4f3430c"),
+    "2453": ("Body fall #2", "852d68dbf84df1399182dbb938594203a80eea24a681ac4ffe473dc0dca3b3ad"),
+    "2455": ("Body fall #4", "a3ae2782efe4668afeaa3597afecc6d60df7ad5baa5c0e2ef46ae6dc1e8f8f67"),
+    "2456": ("Body fall #5", "e5935eea0693dcc41bf749fd0f51d3049e9e1e37e9f10d4de65b85baea20172b"),
+    "0303": ("Grinding metal gate #1", "a693fe3443c73bc019a42d0cba61b049b08de9c8cc2bedd28e1bd5d2f6f8de62"),
+    "0304": ("Grinding metal gate #2", "1e37e32462a455daa53c2f514d02df2220781c02f98b4b647fbb02fb797d6f94"),
+    "0360": ("Medium chain #1", "84687605f578d66db9e4dc031864b3330c9cf97c50cbc1887799fd42749b51d1"),
+    "0576": ("Canvas bag on floor", "90ee960a18cc96ca29bc97ad9ca724fd81cb13189e3483e8b587a0a8e82ef8a9"),
 }
 
 def original(num):
@@ -144,6 +153,18 @@ write("steps", level(room(mix((step(2.945, -0.3), 0, 0.0), (step(3.515, 0.3), -1
 # The crowd: about 20 seconds of real people, made into a seamless loop, as loud as the old one.
 write("crowd", level(loop(cut("3515", 20.0, 22.0, 0), 2.0), 0.063, whole=True))
 
+# Kicks (1.6.0): a deep punch into the body with a heavy canvas bag hitting the floor under it, for
+# the weight of a shin; darker than a punch, and a little longer.
+three("kick", [level(room(lowpass(mix((cut("0444", t - 0.005, 0.45), 0, 0), (cut("0576", b - 0.01, 0.35, 0.12), g, 0.0)), 5000), 0.16), 0.2)
+               for t, b, g in ((4.24, 0.9, -2), (0.19, 3.34, -3), (8.41, 6.95, -6))])
+# Takedowns: a whole body slammed onto the mat.
+three("takedown", [level(room(cut(n, t - 0.01, 1.0, 0.3), 0.25), 0.22) for n, t in (("2455", 0.15), ("2456", 0.79), ("2452", 0.83))])
+# Scrambles on the mat: a lighter body fall.
+write("mat", level(room(cut("2453", 0.47, 0.7, 0.25), 0.15), 0.12))
+# The cage: a metal gate rattling in its frame, with a chain shaking, as a fighter is pressed into it.
+write("cage", level(room(mix((cut("0304", 0.22, 0.9, 0.3), 0, 0), (cut("0360", 0.2, 0.8, 0.3), -6, 0.03)), 0.2), 0.1))
+write("cage_2", level(room(mix((cut("0303", 0.06, 1.0, 0.3), 0, 0), (cut("0360", 0.78, 0.8, 0.3), -6, 0.05)), 0.2), 0.1))
+
 with open(os.path.join(OUT, "SOURCES.md"), "w") as f:
     f.write("# Where the recorded sounds come from\n\n"
             "Every recording here was made by Joseph Sardin and shared at BigSoundBank.com under CC0 1.0 (public domain):\n"
@@ -151,5 +172,5 @@ with open(os.path.join(OUT, "SOURCES.md"), "w") as f:
             "cuts out the hits, adds a short made-up arena echo to some, and saves uncompressed 24-bit, 48,000 Hz stereo WAV.\n\n")
     for num, (title, _) in ORIGINALS.items(): f.write("- #%s %s: https://bigsoundbank.com/UPLOAD/bwf-en/%s.wav\n" % (num, title, num))
     f.write("\nWhich sound comes from which recording is written in scripts/make-recordings.py.\n"
-            "The warning sounds, gym sounds and music are still made by the game (www/sounds.js).\n")
+            "The warning sounds, gym sounds, the Dojo's warnings, and music are still made by the game (www/sounds.js).\n")
 print("Wrote", OUT)

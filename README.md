@@ -78,7 +78,15 @@ Jiu-Jitsu. Opponents get tougher as your belt goes up.
   own positions; finish it at the very top of the rising tone. When he locks one on you, press
   Up again and again to fight out, or Q to tap. Matches end with a tap, or on points.
 - **Mixed Martial Arts** opens when you have passed the first Karate and the first Jiu-Jitsu
-  lessons, and comes in the next version.
+  lessons. Three lessons with a coach put it together: kicks, takedowns, the sprawl, the cage,
+  ground and pound, and submissions. Then come cage fights by sound: three rounds of five
+  minutes, five for a title, ending by knockout, the referee, a tap, or the judges. It has a
+  career of its own (a regional cage show, the national rankings, the world cage title) against
+  strikers, wrestlers, jiu-jitsu experts and all-rounders, sparring, and seven cage challenges.
+  Punches are the boxing keys. L leg kick, F body kick, H head kick, T takedown, C to the cage,
+  E break away or get up. The arrows defend: Left or Right slips, Down gets low (duck, check,
+  sprawl), Up covers high. On the ground, Up improves your position, J punches from the top, and
+  A, G, K and N are the submissions.
 - Fighting with just the arrow keys works in the Dojo too.
 
 ## Challenges
@@ -159,6 +167,8 @@ players see the ring, both boxers, health and stamina bars, and the round clock.
   checks them, including hundreds of fights to keep knockouts and decisions realistic.
 - `www/dojo.js`: the Dojo, Karate and Jiu-Jitsu. `node tests/test_dojo.js` plays every lesson
   and drill with the keys and with just the arrows, and hundreds of bouts and matches.
+- `www/mma.js`: Mixed Martial Arts. `node tests/test_mma.js` plays the lessons, the whole career,
+  every challenge, and hundreds of cage fights.
 - `www/sounds.js`: every sound (`node tests/sound_check.js [folder]`). `www/draw.js`: the pictures.
 - `www/app.js`: the Windows and Android screens. `linux/main.js`: the Linux game (GTK 3, GJS).
 

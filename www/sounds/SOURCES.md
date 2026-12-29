@@ -24,6 +24,14 @@ cuts out the hits, adds a short made-up arena echo to some, and saves uncompress
 - #0013 Cloth: https://bigsoundbank.com/UPLOAD/bwf-en/0013.wav
 - #0165 Man footsteps on the wooden floor: https://bigsoundbank.com/UPLOAD/bwf-en/0165.wav
 - #3447 Shoe squeak #1: https://bigsoundbank.com/UPLOAD/bwf-en/3447.wav
+- #2452 Body fall #1: https://bigsoundbank.com/UPLOAD/bwf-en/2452.wav
+- #2453 Body fall #2: https://bigsoundbank.com/UPLOAD/bwf-en/2453.wav
+- #2455 Body fall #4: https://bigsoundbank.com/UPLOAD/bwf-en/2455.wav
+- #2456 Body fall #5: https://bigsoundbank.com/UPLOAD/bwf-en/2456.wav
+- #0303 Grinding metal gate #1: https://bigsoundbank.com/UPLOAD/bwf-en/0303.wav
+- #0304 Grinding metal gate #2: https://bigsoundbank.com/UPLOAD/bwf-en/0304.wav
+- #0360 Medium chain #1: https://bigsoundbank.com/UPLOAD/bwf-en/0360.wav
+- #0576 Canvas bag on floor: https://bigsoundbank.com/UPLOAD/bwf-en/0576.wav
 
 Which sound comes from which recording is written in scripts/make-recordings.py.
-The warning sounds, gym sounds and music are still made by the game (www/sounds.js).
+The warning sounds, gym sounds, the Dojo's warnings, and music are still made by the game (www/sounds.js).

@@ -44,7 +44,7 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
   Done: every lesson and drill can be finished with the keys and with the arrows only; a test
   plays each one; the Linux and Windows self-tests open both tabs.
 
-## Step 3 (1.6.0): Mixed Martial Arts, a skill you learn
+## Step 3 (1.6.0): Mixed Martial Arts, a skill you learn (done 2026-12-28)
 
 - The Mixed Martial Arts tab unlocks when you have passed the first Karate and Jiu-Jitsu lessons.
   Its lessons put it together: kicks, takedowns, the sprawl (Down arrow when he shoots for your

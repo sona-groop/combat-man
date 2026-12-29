@@ -123,6 +123,7 @@ const booth = (() => {
     const key = S.voices[who] + "|" + S.callRate + "|" + text;
     if (cache.has(key)) return cache.get(key);
     const p = host.call("synth", { text, voice: S.voices[who], rate: S.callRate * role(who).rate }).then(r => toBuffer2(r.wav));
+    p.catch(() => cache.delete(key));
     cache.set(key, p); if (cache.size > 60) cache.delete(cache.keys().next().value);
     return p;
   }
@@ -217,7 +218,7 @@ function homePage(note) {
   page("home", c.name, [
     para(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money"), para(next),
     fightB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
-    btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), ["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
+    btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
     btn("6. Quick fight: an exhibition, nothing at stake", () => beforeFight(quickPage), "", "6"),
     btn("0. Dojo: Karate, Jiu-Jitsu and Mixed Martial Arts", () => dojoPage(), "", "0"),
     btn("9. Challenges: special fights with a goal (" + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done)", () => beforeFight(challengesPage), "", "9"), btn("7. Settings", settingsPage, "", "7"),
@@ -349,9 +350,12 @@ function dojoPage(tab, note, tabFocus) {
   const panel = el("div", { role: "tabpanel", id: "dojo-panel", "aria-labelledby": "tab-" + dojoTab });
   let spoken;
   if (dojoTab === "mma") {
-    spoken = "Mixed Martial Arts puts boxing, karate and jiu-jitsu together, in a cage. It comes in the next version of Combat Man.";
-    panel.appendChild(para(spoken));
-    panel.appendChild(para(DOJO.mmaOpen(c) ? "You have passed the first Karate lesson and the first Jiu-Jitsu lesson, so it will be open to you." : "To open it, pass the first Karate lesson and the first Jiu-Jitsu lesson."));
+    spoken = MMA.tabText(c); panel.appendChild(para(spoken));
+    if (MMA.isOpen(c)) {
+      panel.appendChild(para(c.energy + " training sessions left before your next fight. Lessons and challenges are free; sparring uses one.", "money"));
+      const heads = {}; let last = "";
+      MMA.menu(c).forEach(m => { if (m.head !== last) { last = m.head; heads[last] = 1; panel.appendChild(el("h2", { text: last })); } panel.appendChild(btn(m.label, () => startDojo("mma", m.kind, m.id))); });
+    }
   } else {
     const art = dojoTab, A = DOJO.ARTS[art], d = c.dojo[art];
     spoken = DOJO.tabText(c, art);
@@ -368,15 +372,17 @@ function dojoPage(tab, note, tabFocus) {
   say((note ? note + " " : "") + (tabFocus ? "" : "The Dojo. Tabs: Karate, Jiu-Jitsu, Mixed Martial Arts. ") + spoken, true);
 }
 function startDojo(art, kind, id) {
-  if (DOJO.costsSession(kind) && career.energy <= 0) { play("tired"); say("You're worn out. Rest a week, or go fight.", true); return; }
+  const A = art === "mma" ? MMA : DOJO;
+  if (A.costsSession(kind) && career.energy <= 0) { play("tired"); say("You're worn out. Rest a week, or go fight.", true); return; }
   hush(); booth.stop(); fight = null; drill = null; tut = null;
-  dj = DOJO.newSession(career, art, kind, id, { arrows: !!S.arrows, seed: (Date.now() & 0x7fffffff) || 1 });
+  const opts = { arrows: !!S.arrows, level: S.level, seed: (Date.now() & 0x7fffffff) || 1 };
+  dj = art === "mma" ? MMA.newSession(career, kind, id, opts) : DOJO.newSession(career, art, kind, id, opts);
   loadAllRecorded();
-  canvas = el("canvas", { width: "900", height: "420", role: "img", "aria-label": "The dojo. Everything on it is also spoken.", hidden: S.pictures ? null : "hidden" });
+  canvas = el("canvas", { width: "900", height: "420", role: "img", "aria-label": (art === "mma" ? "The cage" : "The dojo") + ". Everything on it is also spoken.", hidden: S.pictures ? null : "hidden" });
   const row = el("div", { cls: "row" });
   buttons = DOJO.buttons(dj).map((def, i) => { const b = el("button", { type: "button", on: () => act(i) }); b.appendChild(el("span", { text: def.label })); row.appendChild(b); return b; });
   const leave = () => { const s = dj; stopAll(); dj = null; dojoPage(art, s && !s.over && s.kind !== "lesson" ? "Stopped. Nothing counts." : null); };
-  const hint = kind === "lesson" ? "Listen to your " + DOJO.ARTS[art].teacher.toLowerCase() + " and press the key they ask for. R repeats. Escape leaves." : "S tells you how it is going. Escape leaves.";
+  const hint = kind === "lesson" ? "Listen to your " + (art === "mma" ? "coach" : DOJO.ARTS[art].teacher.toLowerCase()) + " and press the key they ask for. R repeats. Escape leaves." : "S tells you how it is going. Escape leaves.";
   page("dojo-session", dj.title, [canvas, para(hint), row, el("div", { cls: "row" }, [btn("Leave (Escape)", leave)])], buttons[0], leave);
   run(DOJO.start(dj));
   lastT = performance.now(); if (!timer) timer = setInterval(tick, 20);
@@ -465,7 +471,7 @@ document.addEventListener("keydown", ev => {
     if (k === "r" && dj.kind === "lesson") { ev.preventDefault(); key("repeat"); return; }
     if (/^Arrow(Up|Down|Left|Right)$/.test(k)) { ev.preventDefault(); run(DOJO.arrow(dj, k.slice(5).toLowerCase())); return; }
     if (k === " " || k === "Enter") { ev.preventDefault(); key("space"); return; }
-    if (DOJO.KEYS[k]) { ev.preventDefault(); key(DOJO.KEYS[k]); }
+    const act = DOJO.keysFor(dj)[k]; if (act) { ev.preventDefault(); key(act); }
     return;
   }
   if (S.arrows && /^Arrow(Up|Down|Left|Right)$/.test(k)) { ev.preventDefault(); const dir = k.slice(5).toLowerCase(); run(fight ? KO.fightArrow(fight, dir) : drill ? KO.drillArrow(drill, dir) : KO.tutorialArrow(tut, dir)); return; }
@@ -574,7 +580,18 @@ window.appSelfTest = async () => {
     must(s.over && career.dojo[art].lessons[id], "the " + art + " lesson passed");
     for (let i = 0; i < 100 && pageId !== "dojo"; i++) { booth.stop(); await wait(100); } must(pageId === "dojo", "back in the Dojo");
   }
-  must(DOJO.mmaOpen(career), "Mixed Martial Arts opens after the first lessons"); dojoPage("mma");
+  must(DOJO.mmaOpen(career), "Mixed Martial Arts opens after the first lessons"); dojoPage("mma"); await shot("k7-mma");
+  for (const k in MMA.KEYS) KEY_OF[MMA.KEYS[k]] = k; Object.assign(KEY_OF, { knee: "m", pound: "j", finish: " " });
+  const pick = re => { const b = [...document.querySelectorAll("main button")].find(x => re.test(x.textContent)); must(b, "button " + re); b.click(); };
+  pick(/^Lesson 1:/); { const s = dj; must(s && s.art === "mma", "an MMA lesson");
+    for (let i = 0; i < 3000 && dj === s && !s.over; i++) { const st = s.lesson.steps[s.step]; if (s.phase === "wait") press(KEY_OF[st.want[0]]); else if (s.phase === "practice" && s.practice.att && !s.practice.att.done) press(KEY_OF[MMA.ATTACKS[s.practice.att.kind].right[0]]); booth.stop(); run(DOJO.tick(s, 0.3, false)); await wait(5); }
+    must(s.over && career.mma.lessons.m1, "the MMA lesson passed"); for (let i = 0; i < 100 && pageId !== "dojo"; i++) { booth.stop(); await wait(100); } }
+  S.level = "Rookie"; pick(/^Fight /); { const s = dj; must(s && s.kind === "fight", "a cage fight"); s.len = 20; s.rounds = 2; let shots = 0;
+    for (let i = 0; i < 9000 && dj === s && !s.over; i++) {
+      if (s.phase !== "round") press(" "); else if (s.lock) press("ArrowUp"); else if (s.mine) { if (s.mine.wind.t / s.mine.wind.len > 0.97) press(" "); } else if (s.attack) press(KEY_OF[MMA.ATTACKS[s.attack.kind].right[0]]); else if (i % 9 === 0) press(["j", "k", "l", "t", "c", "m", "a"][(i / 9) % 7]);
+      if (s.phase === "round" && !shots && s.clock > 4) { shots = 1; await shot("k8-cage"); }
+      booth.stop(); run(DOJO.tick(s, 0.08, false)); await wait(4); }
+    must(s.over && career.mma.history.length === 1 && /You (win|lose)|fight ends/.test(s.summary), "the cage fight counts: " + s.summary); for (let i = 0; i < 100 && pageId !== "dojo"; i++) { booth.stop(); await wait(100); } must(pageId === "dojo" && dojoTab === "mma", "back in the MMA tab"); }
   quickPage(); await settingsPage(); helpPage(); homePage();
   must(localStorage.getItem(KEY), "saved");
   return "OK " + KO.record(career);
