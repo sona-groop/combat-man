@@ -63,6 +63,28 @@ function drill(p, d, w, h, contrast) {
   p.text(d.phase === "intro" ? "PRESS SPACE" : left + " s", 20, 40, 26, GOLD);
   p.text("Score " + (Math.round(d.score * 10) / 10) + " of " + d.tries, w - 20 - 160, 40, 20, WHITE);
 }
+// The Dojo (1.5.0): the mat, you and your partner, the score, and the squeeze or wind-up tone.
+function dojo(p, s, w, h, contrast) {
+  var fl = h - 50, jj = s.art === "jiujitsu", you = jj ? [0.95, 0.95, 0.95] : RED, him = BLUE;
+  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.12, 0.1, 0.08]);
+  p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : jj ? [0.2, 0.35, 0.6] : [0.78, 0.62, 0.38]);
+  var bottom = jj && s.kind === "bout" && /bot|^guard$/.test(s.pos || ""), onTop = jj && s.kind === "bout" && !bottom;
+  if (bottom) { boxer(p, w / 2 - 30, fl, 1, you, SKIN, "down", 1); boxer(p, w / 2 + 50, fl, -1, him, SKIN2, "duck", 1); }
+  else if (onTop) { boxer(p, w / 2 + 30, fl, -1, him, SKIN2, "down", 1); boxer(p, w / 2 - 50, fl, 1, you, SKIN, "duck", 1); }
+  else {
+    var busy = s.t < (s.busyUntil || 0);
+    boxer(p, w / 2 - 120, fl, 1, you, SKIN, busy ? "punch" : s.counterUntil > s.t ? "block" : "idle", 1);
+    boxer(p, w / 2 + 120, fl, -1, him, SKIN2, s.attack && s.attack.at - s.t < 0.2 ? "punch" : "idle", 1);
+  }
+  if (s.attack || (s.practice && s.practice.att)) { p.ring(w / 2, fl - 230, 16, GOLD, 4); p.text("!", w / 2, fl - 222, 22, GOLD, "center"); }
+  var w8 = s.wind || (s.mine && s.mine.wind) || s.lock;
+  if (w8) { var k = Math.min(1, w8.t / w8.len); p.rect(30, 70, 30, 200, [0.3, 0.3, 0.3]); p.rect(30, 70 + 200 * (1 - k), 30, 200 * k, s.lock ? RED : k > 0.9 ? GREEN : GOLD); }
+  p.text(String(s.title || "").toUpperCase(), 20, 36, 20, GOLD);
+  var line = s.kind === "bout" ? "YOU " + s.you + "    HIM " + s.them + "    " + Math.max(0, Math.ceil(s.len - (s.clock || 0))) + " s"
+    : s.kind === "drill" ? (s.phase === "intro" ? "PRESS SPACE" : Math.max(0, Math.ceil(s.len - s.t)) + " s    SCORE " + Math.round(s.score) + " OF " + s.tries)
+    : "STEP " + ((s.step || 0) + 1) + " OF " + (s.lesson ? s.lesson.steps.length : 1);
+  p.text(line, w / 2, 76, 24, contrast ? [1, 1, 0] : WHITE, "center");
+}
 function canvasPen(ctx) {
   var css = function (c) { return "rgb(" + Math.round(c[0] * 255) + "," + Math.round(c[1] * 255) + "," + Math.round(c[2] * 255) + ")"; };
   return {
@@ -74,6 +96,6 @@ function canvasPen(ctx) {
     text: function (s, x, y, size, c, align) { ctx.fillStyle = css(c); ctx.font = "bold " + Math.max(8, size) + "px sans-serif"; ctx.textAlign = align === "center" ? "center" : "left"; ctx.fillText(s, x, y); }
   };
 }
-return { ring: ring, drill: drill, canvasPen: canvasPen };
+return { ring: ring, drill: drill, dojo: dojo, canvasPen: canvasPen };
 })();
 if (typeof module !== "undefined") module.exports = KOD;

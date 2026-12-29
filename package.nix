@@ -5,7 +5,7 @@
 
 stdenv.mkDerivation {
   pname = "combat-man";
-  version = "1.4.1";
+  version = "1.5.0";
   src = lib.cleanSource ./.;
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection ];
   buildInputs = [ gjs gtk3 at-spi2-core libsoup_3 glib-networking gsettings-desktop-schemas
@@ -15,7 +15,7 @@ stdenv.mkDerivation {
     runHook preInstall
     d=$out/share/combat-man
     mkdir -p $d/www $d/linux $out/bin
-    cp www/boxing.js www/sounds.js www/draw.js $d/www/
+    cp www/boxing.js www/sounds.js www/draw.js www/dojo.js $d/www/
     cp -r www/sounds $d/www/
     cp linux/main.js linux/makesounds.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/combat-man <<SH

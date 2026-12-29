@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.4.1";
+var VERSION = "1.5.0";
 var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -781,6 +781,7 @@ var HELP_TEXT = [
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen: twelve special fights, each with a goal, like a first-round knockout, 12 misses, 20 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
+  "The Dojo, key 0 on the home screen, has tabs for Karate, Jiu-Jitsu and Mixed Martial Arts. Each has three lessons with a teacher, two drills, and bouts or matches against other students. In Karate: J punch, F front kick, D side kick, H roundhouse kick, and the arrows block: Up high, Left or Right in the middle, Down low. Score right after you block. In Jiu-Jitsu the arrows move: Up passes, sweeps or moves up a position, Down keeps your base or bridges, Left and Right shrimp and frame against passes. A armbar, G triangle, K kimura, N rear-naked choke, each from its own position; finish it at the top of the rising tone. When he locks one on you, press Up again and again to fight out, or Q to tap. Lessons raise Kicks and Grappling, drills and bouts use training sessions, and wins earn stripes and new belts. Fighting with just the arrow keys works here too: in Karate, when a strike is coming the arrows block, and otherwise Up is a roundhouse kick, Left a front kick, Right a side kick and Down a punch; in Jiu-Jitsu, Right goes for the submission that works from where you are, any arrow finishes it, and Down taps out when you are caught.",
   "The tutorial on the home screen teaches every sound and key, step by step, with your trainer. It is offered before your first fight.",
   "Fight with just the arrow keys: turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab, Up twice quickly a jab and an uppercut, Right a right hand, Left a left hook, and Down a body shot. If you are too far away, you step in by yourself, and when you are down, any arrow helps you up. It works in the gym and the tutorial too.",
   "Dodge with the arrow keys only: turn it on in Settings. Your punches stay on J, K, U, I, O and M. Left and Right slip, Down ducks a hook, or blocks a body shot when one is coming, and Up leans back from an uppercut. Shift and Space no longer dodge or block. Page Up steps in and Page Down steps back. Space still gets you up and starts the next round.",

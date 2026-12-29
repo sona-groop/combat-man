@@ -9,7 +9,7 @@ Inspiration from mixed martial arts games in general (UFC and Ultimate Fighter s
 everything is our own: no real fighters, no UFC or Octagon names, no sounds or music taken from
 those games. Their sounds belong to their makers. Every recording stays CC0, uncompressed.
 
-## Step 1 (1.4.1): easier challenges, dodging with the arrows only, sounds
+## Step 1 (1.4.1): easier challenges, dodging with the arrows only, sounds (done 2026-12-28)
 
 - Challenges a little easier: each goal a bit smaller (for example 12 misses instead of 15,
   20 jabs instead of 25, 6 counters instead of 8, 12 body shots instead of 15, 12 clean hits
@@ -29,7 +29,7 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
   Sibling Torment and Sona Daily Wisdom, each released.
   Done: an installer test picks the newest version when one copy is behind.
 
-## Step 2 (1.5.0): the Dojo, with Karate and Jiu-Jitsu tabs
+## Step 2 (1.5.0): the Dojo, with Karate and Jiu-Jitsu tabs (done 2026-12-28)
 
 - A new home screen choice, the Dojo, with three tabs: Karate, Jiu-Jitsu, and Mixed Martial Arts.
 - Karate tab: lessons with a sensei, step by step like the boxing tutorial (stance, front kick,

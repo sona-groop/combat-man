@@ -56,6 +56,31 @@ most fights go several rounds, and many go to the judges.
 - **Your record:** wins, losses, knockouts, belts and every fight in your history.
 - **Quick fight:** an exhibition, 4 rounds, against an easy, tough or world-class opponent.
 
+## The Dojo: Karate and Jiu-Jitsu
+
+Key 0 on the home screen. The Dojo has three tabs: Karate, Jiu-Jitsu, and Mixed Martial Arts.
+Each art has three lessons with a teacher, step by step like the boxing tutorial, two drills,
+and bouts or matches against other students. Lessons raise your Kicks or your Grappling; drills
+and bouts use a training session, like the gym. Every win earns a stripe, and enough stripes
+earn the next belt: white to black in Karate, and white, blue, purple, brown and black in
+Jiu-Jitsu. Opponents get tougher as your belt goes up.
+
+- **Karate:** J punch, F front kick, D side kick, H roundhouse kick. The arrows block: Up high,
+  Left or Right in the middle, Down low. Each strike has its own warning sound: a high bright
+  snap is a punch to the head, a thrusting whoosh a front kick, a wide swoosh from one side a
+  roundhouse, a swish along the floor a low kick. Bouts are point fighting: a punch scores one, a
+  kick to the body two, a kick to the head three, and the first to eight wins. A fighter who is
+  waiting is hard to score on; the time to strike is right after you block.
+- **Jiu-Jitsu:** the arrows move. Up passes his guard, sweeps him, or moves you up to side
+  control, the mount and his back. Down keeps your base against a sweep, or bridges out from
+  under the mount. Left and Right frame and shrimp against a pass from that side, and get you
+  out from under side control. A armbar, G triangle, K kimura, N rear-naked choke, each from its
+  own positions; finish it at the very top of the rising tone. When he locks one on you, press
+  Up again and again to fight out, or Q to tap. Matches end with a tap, or on points.
+- **Mixed Martial Arts** opens when you have passed the first Karate and the first Jiu-Jitsu
+  lessons, and comes in the next version.
+- Fighting with just the arrow keys works in the Dojo too.
+
 ## Challenges
 
 Key 9 on the home screen: twelve special fights, each with a goal. The first time you meet a
@@ -132,6 +157,8 @@ players see the ring, both boxers, health and stamina bars, and the round clock.
 
 - `www/boxing.js`: the fights, the career, the drills and the shop. `node tests/test_boxing.js`
   checks them, including hundreds of fights to keep knockouts and decisions realistic.
+- `www/dojo.js`: the Dojo, Karate and Jiu-Jitsu. `node tests/test_dojo.js` plays every lesson
+  and drill with the keys and with just the arrows, and hundreds of bouts and matches.
 - `www/sounds.js`: every sound (`node tests/sound_check.js [folder]`). `www/draw.js`: the pictures.
 - `www/app.js`: the Windows and Android screens. `linux/main.js`: the Linux game (GTK 3, GJS).
 

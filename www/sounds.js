@@ -241,7 +241,22 @@ var MAKERS = {
   click: function () { return click(); },
   walkout: function () { return tune([[[48, 55, 60], 1], [[48, 55, 60], 0.5], [[51, 58, 63], 0.5], [[53, 60, 65], 1], [[51, 58, 63], 1], [[48, 55, 60], 2], [[55, 62, 67], 2], [[48, 55, 60], 2]], 96, 1, 1); },
   victory: function () { return tune([[[60, 64, 67], 0.5], [[60, 64, 67], 0.5], [[60, 64, 67], 0.5], [[65, 69, 72], 1.5], [[67, 71, 74], 1], [[72, 76, 79], 3]], 120, 1, 1); },
-  defeat: function () { return tune([[[57, 60, 64], 1.5], [[55, 59, 62], 1.5], [[53, 57, 60], 3]], 70, 0.8, 1); }
+  defeat: function () { return tune([[[57, 60, 64], 1.5], [[55, 59, 62], 1.5], [[53, 57, 60], 3]], 70, 0.8, 1); },
+  // The Dojo (1.5.0). Karate warnings: a punch to the head is a high bright snap, a front kick thrusts
+  // forward, a roundhouse swings wide from one side, a low kick swishes along the floor.
+  cue_high: function () { seed = 131; var b = buf(0.15); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, Math.sin(2 * Math.PI * 2400 * t) * Math.exp(-t * 36) * 0.55 + noise() * Math.exp(-t * 80) * 0.25, 0); } return b; },
+  cue_front: function () { seed = 137; return mix(whoosh(0.24, 250, 1000, 2.5), thump(150, 30, 0.3, 0.12), 0.5); },
+  cue_round: function () { seed = 139; return whoosh(0.45, 350, 2400, 3.5); },
+  cue_low: function () { seed = 149; return whoosh(0.32, 140, 480, 1.8); },
+  // Jiu-Jitsu warnings: the gi sliding as he moves past your legs, a low rumble as he loads a sweep,
+  // and a slow rising creak as he squeezes a submission.
+  cue_slide: function () { seed = 151; var b = buf(0.45), bp = bandpass(2400, 0.8); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, bp(noise()) * Math.sin(Math.PI * t / 0.45) * (0.65 + 0.35 * Math.sin(2 * Math.PI * 11 * t)) * 0.8, 0); } return b; },
+  cue_rumble: function () { seed = 157; return thump(52, 6, 0.6, 0.5); },
+  cue_squeeze: function () { var b = buf(0.55); for (var i = 0; i < b.l.length; i++) { var t = i / RATE, f = 170 + 260 * t / 0.55; put(b, i, (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t)) * Math.sin(Math.PI * t / 0.55) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 23 * t)) * 0.45, 0); } return b; },
+  kick: function () { seed = 163; return mix(slap(900, 0.22), thump(105, 20, 0.5, 0.3), 0.9); },
+  mat: function () { seed = 167; return mix(thump(70, 11, 0.7, 0.45), slap(600, 0.25), 0.45); },
+  cloth: function () { seed = 173; var b = buf(0.3), bp = bandpass(1800, 1); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, bp(noise()) * Math.sin(Math.PI * t / 0.3) * 0.7, 0); } return b; },
+  tap: function () { seed = 179; var b = buf(0.6); [0, 0.17, 0.34].forEach(function (at) { var s0 = Math.floor(at * RATE), lp = lowpass(1400); for (var i = 0; i < 3000; i++) put(b, s0 + i, (lp(noise()) * 1.5 + Math.sin(i * 0.05)) * Math.exp(-i / 500) * 0.6, 0); }); return b; }
 };
 Object.keys(PUNCH).forEach(function (name, i) {
   [0, 1, 2].forEach(function (k) {
@@ -258,10 +273,15 @@ var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"
 var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a sharp snap from straight ahead: a jab or right hand is coming, slip or block", cue_hook: "a swoosh from one side: a hook is coming from that side, duck",
   cue_upper: "a rising whoop: an uppercut is coming, lean back", cue_body: "a low thump: a body shot is coming, block", whiff: "a punch misses", block: "a punch hits the gloves",
   hit_jab: "a jab lands", hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
-  heartbeat: "you are hurt", clap10: "ten seconds left in the round", bagtap: "the speed bag", rope: "the jump rope", mitt: "a punch on the trainer's mitt" };
+  heartbeat: "you are hurt", clap10: "ten seconds left in the round", bagtap: "the speed bag", rope: "the jump rope", mitt: "a punch on the trainer's mitt",
+  cue_high: "in the Dojo, a high bright snap: a punch to your head, block high", cue_front: "a thrusting whoosh: a front kick, middle block",
+  cue_round: "a wide swoosh from one side: a roundhouse kick to the head, block high", cue_low: "a low swish along the floor: a low kick, block low",
+  cue_slide: "the gi sliding on one side: he is passing or moving around you, frame and shrimp toward it", cue_rumble: "a low rumble: he is loading a sweep or a bridge, keep your base",
+  cue_squeeze: "a rising creak: a submission is coming, escape", kick: "a kick lands", mat: "bodies hit the mat", cloth: "grips and the gi", tap: "a tap out" };
 var LEVEL = { crowd: 0.3, cheer: 0.7, cheer_big: 0.9, ooh: 0.45, click: 0.3, bell: 0.8, cue_straight: 0.75, cue_hook: 0.8, cue_upper: 0.75, cue_body: 0.85, whiff: 0.6, block: 0.8,
   hit_jab: 0.8, hit_head: 0.88, hit_heavy: 0.97, hit_body: 0.93, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
-  getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55 };
+  getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55,
+  cue_high: 0.7, cue_front: 0.8, cue_round: 0.8, cue_low: 0.75, cue_slide: 0.7, cue_rumble: 0.85, cue_squeeze: 0.75, kick: 0.9, mat: 0.9, cloth: 0.45, tap: 0.85 };
 function normalize(b, peak) {
   var m = 0; for (var i = 0; i < b.l.length; i++) m = Math.max(m, Math.abs(b.l[i]), Math.abs(b.r[i]));
   if (m > 0) { var k = peak / m; for (var j = 0; j < b.l.length; j++) { b.l[j] *= k; b.r[j] *= k; } }
