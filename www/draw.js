@@ -26,6 +26,12 @@ function bar(p, x, y, w, label, v, c, contrast) {
   p.text(label, x, y - 4, 13, contrast ? [1, 1, 0] : WHITE);
   p.rect(x, y, w, 12, [0.25, 0.25, 0.28]); p.rect(x, y, w * Math.max(0, Math.min(1, v / 100)), 12, v < 30 ? RED : c);
 }
+// One man holding the other over his head, and the rising tone as a bar.
+function held(p, x, floor, mine, wind) {
+  boxer(p, x, floor, mine ? 1 : -1, mine ? RED : BLUE, mine ? SKIN : SKIN2, "block", 1);
+  boxer(p, x + 10, floor - 238, mine ? -1 : 1, mine ? BLUE : RED, mine ? SKIN2 : SKIN, "down", 1);
+  var k = Math.min(1, wind.t / wind.len); p.rect(20, 110, 24, 180, [0.3, 0.3, 0.3]); p.rect(20, 110 + 180 * (1 - k), 24, 180 * k, !mine ? RED : k > 0.9 ? GREEN : GOLD);
+}
 function ring(p, f, w, h, contrast) {
   p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.07, 0.07, 0.12]);
   // Crowd and lights.
@@ -39,8 +45,8 @@ function ring(p, f, w, h, contrast) {
   var yx = mid - gap / 2, tx = mid + gap / 2;
   var yPose = f.phase === "down" && f.down === f.you ? "down" : f.you.block ? "block" : f.you.def === "duck" ? "duck" : f.you.def ? "slip" : f.t < f.you.busyUntil ? "punch" : "idle";
   var tPose = f.phase === "down" && f.down === f.them ? "down" : f.attack && f.attack.at - f.t < 0.15 ? "punch" : f.t < f.them.busyUntil ? "punch" : "idle";
-  boxer(p, yx, floor, 1, RED, SKIN, yPose, 1);
-  boxer(p, tx, floor, -1, BLUE, SKIN2, tPose, 1);
+  if (f.lift) held(p, mid, floor, f.lift.by === "you", f.lift);
+  else { boxer(p, yx, floor, 1, RED, SKIN, yPose, 1); boxer(p, tx, floor, -1, BLUE, SKIN2, tPose, 1); }
   if (f.attack) { var side = f.attack.side, ax = mid + side * 40; p.ring(ax, floor - 200, 14, GOLD, 4); p.text("!", ax, floor - 193, 20, GOLD, "center"); }
   // Scoreboard.
   p.rect(0, 0, w, 96, contrast ? [0, 0, 0] : [0.02, 0.02, 0.05]);
@@ -65,12 +71,15 @@ function drill(p, d, w, h, contrast) {
 }
 // The cage (1.6.0): the fence, the two fighters where the fight is, and both of their bars.
 function cage(p, s, w, h, contrast) {
+  if (s.kind === "lesson") { lesson(p, s, w, h, contrast); return; }
   var fl = h - 50, pos = s.pos, y = s.you, b = s.them, line = contrast ? [0.45, 0.45, 0.45] : [0.32, 0.34, 0.38];
   p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.07, 0.07, 0.1]);
   for (var i = -4; i < w / 40 + 1; i++) { p.line(i * 40, fl, i * 40 + 160, fl - 210, line, 1.5); p.line(i * 40 + 160, fl, i * 40, fl - 210, line, 1.5); }
   p.rect(0, fl - 216, w, 8, RED); p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : [0.75, 0.76, 0.8]);
   var bottom = /^(guard|sidebot|mounted|backbot)$/.test(pos), ground = pos !== "stand" && pos !== "cage", hit = s.t < y.busyUntil, his = s.attack && s.attack.at - s.t < 0.2, c = w / 2;
   if (s.over && s.result !== "draw" && /KO|submission/.test(s.how)) { var lost = s.result === "them"; boxer(p, c - 100, fl, 1, RED, SKIN, lost ? "down" : "idle", 1); boxer(p, c + 100, fl, -1, BLUE, SKIN2, lost ? "idle" : "down", 1); }
+  else if (s.mine && s.mine.name === "throw") held(p, c, fl, true, s.mine.wind);
+  else if (s.lock && s.lock.name === "throw") held(p, c, fl, false, s.lock);
   else if (ground && bottom) { boxer(p, c - 30, fl, 1, RED, SKIN, "down", 1); boxer(p, c + 45, fl, -1, BLUE, SKIN2, his ? "punch" : "duck", 1); }
   else if (ground) { boxer(p, c + 30, fl, -1, BLUE, SKIN2, "down", 1); boxer(p, c - 45, fl, 1, RED, SKIN, hit ? "punch" : "duck", 1); }
   else {
@@ -85,28 +94,15 @@ function cage(p, s, w, h, contrast) {
   var left = Math.max(0, Math.ceil(s.len - s.clock));
   p.text("ROUND " + s.round + " OF " + s.rounds, c, 30, 18, contrast ? [1, 1, 0] : GOLD, "center"); p.text(Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + left % 60, c, 62, 26, WHITE, "center");
 }
-// The Dojo (1.5.0): the mat, you and your partner, the score, and the squeeze or wind-up tone.
-function dojo(p, s, w, h, contrast) {
-  if (s.engine && s.kind !== "lesson") { cage(p, s, w, h, contrast); return; }
-  var fl = h - 50, jj = s.art === "jiujitsu", you = jj ? [0.95, 0.95, 0.95] : RED, him = BLUE;
-  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.12, 0.1, 0.08]);
-  p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : jj ? [0.2, 0.35, 0.6] : [0.78, 0.62, 0.38]);
-  var bottom = jj && s.kind === "bout" && /bot|^guard$/.test(s.pos || ""), onTop = jj && s.kind === "bout" && !bottom;
-  if (bottom) { boxer(p, w / 2 - 30, fl, 1, you, SKIN, "down", 1); boxer(p, w / 2 + 50, fl, -1, him, SKIN2, "duck", 1); }
-  else if (onTop) { boxer(p, w / 2 + 30, fl, -1, him, SKIN2, "down", 1); boxer(p, w / 2 - 50, fl, 1, you, SKIN, "duck", 1); }
-  else {
-    var busy = s.t < (s.busyUntil || 0);
-    boxer(p, w / 2 - 120, fl, 1, you, SKIN, busy ? "punch" : s.counterUntil > s.t ? "block" : "idle", 1);
-    boxer(p, w / 2 + 120, fl, -1, him, SKIN2, s.attack && s.attack.at - s.t < 0.2 ? "punch" : "idle", 1);
-  }
-  if (s.attack || (s.practice && s.practice.att)) { p.ring(w / 2, fl - 230, 16, GOLD, 4); p.text("!", w / 2, fl - 222, 22, GOLD, "center"); }
-  var w8 = s.wind || (s.mine && s.mine.wind) || s.lock;
-  if (w8) { var k = Math.min(1, w8.t / w8.len); p.rect(30, 70, 30, 200, [0.3, 0.3, 0.3]); p.rect(30, 70 + 200 * (1 - k), 30, 200 * k, s.lock ? RED : k > 0.9 ? GREEN : GOLD); }
+// A lesson or a drill for the cage: you and your coach, the step, and the rising tone.
+function lesson(p, s, w, h, contrast) {
+  var fl = h - 50, busy = s.count > 0 && s.phase === "next";
+  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.12, 0.1, 0.08]); p.rect(0, fl, w, 50, contrast ? [0.25, 0.25, 0.25] : [0.2, 0.35, 0.6]);
+  if (s.wind) held(p, w / 2, fl, true, s.wind);
+  else { boxer(p, w / 2 - 120, fl, 1, RED, SKIN, busy ? "punch" : "idle", 1); boxer(p, w / 2 + 120, fl, -1, BLUE, SKIN2, "idle", 1); }
+  if (s.practice && s.practice.att) { p.ring(w / 2, fl - 230, 16, GOLD, 4); p.text("!", w / 2, fl - 222, 22, GOLD, "center"); }
   p.text(String(s.title || "").toUpperCase(), 20, 36, 20, GOLD);
-  var line = s.kind === "bout" ? "YOU " + s.you + "    HIM " + s.them + "    " + Math.max(0, Math.ceil(s.len - (s.clock || 0))) + " s"
-    : s.kind === "drill" ? (s.phase === "intro" ? "PRESS SPACE" : Math.max(0, Math.ceil(s.len - s.t)) + " s    SCORE " + Math.round(s.score) + " OF " + s.tries)
-    : "STEP " + ((s.step || 0) + 1) + " OF " + (s.lesson ? s.lesson.steps.length : 1);
-  p.text(line, w / 2, 76, 24, contrast ? [1, 1, 0] : WHITE, "center");
+  p.text("STEP " + ((s.step || 0) + 1) + " OF " + s.lesson.steps.length, w / 2, 76, 24, contrast ? [1, 1, 0] : WHITE, "center");
 }
 function canvasPen(ctx) {
   var css = function (c) { return "rgb(" + Math.round(c[0] * 255) + "," + Math.round(c[1] * 255) + "," + Math.round(c[2] * 255) + ")"; };
@@ -119,6 +115,6 @@ function canvasPen(ctx) {
     text: function (s, x, y, size, c, align) { ctx.fillStyle = css(c); ctx.font = "bold " + Math.max(8, size) + "px sans-serif"; ctx.textAlign = align === "center" ? "center" : "left"; ctx.fillText(s, x, y); }
   };
 }
-return { ring: ring, drill: drill, dojo: dojo, canvasPen: canvasPen };
+return { ring: ring, drill: drill, cage: cage, canvasPen: canvasPen };
 })();
 if (typeof module !== "undefined") module.exports = KOD;

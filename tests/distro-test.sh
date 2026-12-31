@@ -16,6 +16,7 @@ case $IMG in
   *) echo "unknown image"; exit 1 ;;
 esac
 VOL=(); [ -n "$VOICES" ] && VOL=(-v "$VOICES:/voices:ro" -v "$OUT:/out")
+LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
 podman run --rm -v "$PWD/dist:/dist:ro" "${VOL[@]}" "docker.io/library/$IMG" bash -c "
 set -e
 $PREP
@@ -33,4 +34,6 @@ su - t -c '
     echo \"Recordings kept: \$(ls /out | wc -l)\"
   fi
 '
-"
+" 2>&1 | tee "$LOG"
+# The app must really have started and passed its own test.
+grep -q "SELFTEST OK" "$LOG" || { echo "FAILED on $IMG: no SELFTEST OK"; exit 1; }

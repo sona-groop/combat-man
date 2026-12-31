@@ -34,4 +34,4 @@ cuts out the hits, adds a short made-up arena echo to some, and saves uncompress
 - #0576 Canvas bag on floor: https://bigsoundbank.com/UPLOAD/bwf-en/0576.wav
 
 Which sound comes from which recording is written in scripts/make-recordings.py.
-The warning sounds, gym sounds, the Dojo's warnings, and music are still made by the game (www/sounds.js).
+The warning sounds, gym sounds, the cage's warnings, and music are still made by the game (www/sounds.js).

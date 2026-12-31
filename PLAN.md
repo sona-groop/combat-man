@@ -29,7 +29,7 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
   Sibling Torment and Sona Daily Wisdom, each released.
   Done: an installer test picks the newest version when one copy is behind.
 
-## Step 2 (1.5.0): the Dojo, with Karate and Jiu-Jitsu tabs (done 2026-12-28)
+## Step 2 (1.5.0): the Dojo, with Karate and Jiu-Jitsu tabs (done 2026-12-28, taken out again in 1.7.0)
 
 - A new home screen choice, the Dojo, with three tabs: Karate, Jiu-Jitsu, and Mixed Martial Arts.
 - Karate tab: lessons with a sensei, step by step like the boxing tutorial (stance, front kick,
@@ -57,6 +57,28 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
   MMA challenges.
 - Real recorded sounds for kicks, takedowns on the mat and the cage, CC0, uncompressed.
   Done: tests fight whole MMA fights ending each way; the tutorial teaches every new sound and key.
+
+## 1.7.0: many more challenges, and deleting a profile (2026-12-30)
+
+- 67 special fights instead of 12, in eleven groups; achievements with medals and ranks (GOALS in
+  the code); a prize for every win (PRIZES); a trainer's challenge in every
+  career fight; and title defenses after the world title. New special fights go at the end of
+  CHALLENGES in www/boxing.js, because the place in the list decides who the opponent is.
+- Delete my profile on the home screen, with a question first.
+  Done: a test plays every special fight on every level until a good computer player meets it.
+
+- Mixed Martial Arts is a category of its own, key M, and no longer locked: train (lessons, five
+  drills, sparring), fight (with title defenses), a quick cage fight as a minigame, and 24
+  cage challenges. The home screen can start with it.
+
+- Josh asked to take the Dojo out again: Karate and Jiu-Jitsu, with their tabs, belts, bouts and
+  achievements, are gone. What the cage needs of it, the lesson engine, is www/lessons.js. The Kicks
+  and Grappling of a boxer stay, for the cage.
+- More fights: 25 in the boxing career (a new continental circuit), 14 in the cage. moreFights in
+  www/boxing.js and fix in www/mma.js add the new fights to old saves.
+- Throws: both boxers and both cage fighters can pick each other up and throw each other (P). A lesson
+  for each, seven special fights and four cage challenges, and a setting to turn it off in boxing.
+  Done: tests play both sides, all three key settings, and careers from before the change.
 
 ## Keys
 

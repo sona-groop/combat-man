@@ -36,7 +36,7 @@ ORIGINALS = {
     "0013": ("Cloth", "7427de6e911d52a966c8a1106c160358f8703e71689637b7e86add909a8ff91e"),
     "0165": ("Man footsteps on the wooden floor", "ed4009d9d94b0aa8d87b2ec6209c72edbe8d1ae45b667f2e9a723d3096addad8"),
     "3447": ("Shoe squeak #1", "cb404ed76d3ce76a25bbb1d665fb23ccf4c5a589d61dd3508ec937545bcf3d23"),
-    # The Dojo and the cage (1.6.0).
+    # The cage (1.6.0).
     "2452": ("Body fall #1", "4770f7b32fcab7437c5b1ce79b80df592f3ff76885c49c62fb367d74a4f3430c"),
     "2453": ("Body fall #2", "852d68dbf84df1399182dbb938594203a80eea24a681ac4ffe473dc0dca3b3ad"),
     "2455": ("Body fall #4", "a3ae2782efe4668afeaa3597afecc6d60df7ad5baa5c0e2ef46ae6dc1e8f8f67"),
@@ -172,5 +172,5 @@ with open(os.path.join(OUT, "SOURCES.md"), "w") as f:
             "cuts out the hits, adds a short made-up arena echo to some, and saves uncompressed 24-bit, 48,000 Hz stereo WAV.\n\n")
     for num, (title, _) in ORIGINALS.items(): f.write("- #%s %s: https://bigsoundbank.com/UPLOAD/bwf-en/%s.wav\n" % (num, title, num))
     f.write("\nWhich sound comes from which recording is written in scripts/make-recordings.py.\n"
-            "The warning sounds, gym sounds, the Dojo's warnings, and music are still made by the game (www/sounds.js).\n")
+            "The warning sounds, gym sounds, the cage's warnings, and music are still made by the game (www/sounds.js).\n")
 print("Wrote", OUT)
