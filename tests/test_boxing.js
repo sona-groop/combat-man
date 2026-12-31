@@ -301,11 +301,10 @@ test("achievements count by themselves and pay once", () => {
   const money = c.money; assert.strictEqual(KO.goalNews(c), ""); assert.strictEqual(c.money, money, "paid once");
   const l = KO.goalLines(c); assert.strictEqual(l.open.length + l.done.length, KO.GOALS.length); assert.strictEqual(l.done.length, KO.goalsDone(c));
   // Every goal can be reached.
-  c.wins = 99; c.kos = 99; c.defenses = 99; c.bonusMet = 99; c.belts = ["a", "b", "c", "d", "e"]; c.tutorial = c.throwTutorial = true; ["power", "speed", "stamina", "defense", "chin", "footwork"].forEach(k => { c[k] = 95; }); KO.CHALLENGES.forEach(x => { c.challenges[x.id] = true; });
+  c.wins = 99; c.kos = 99; c.defenses = 99; c.bonusMet = 99; c.belts = KO.CIRCUITS.flatMap(x => x.belts || [x.belt]); c.tutorial = c.throwTutorial = true; ["power", "speed", "stamina", "defense", "chin", "footwork"].forEach(k => { c[k] = 95; }); KO.CHALLENGES.forEach(x => { c.challenges[x.id] = true; });
   for (let i = 0; i < 12; i++) c.history.push({ opp: "x", result: "you", how: "KO", round: 1 }); for (let i = 0; i < 4; i++) c.history.push({ opp: "x", result: "you", how: "split decision", round: 4 });
   ["landed", "jab", "cross", "hooks", "upper", "body", "counters", "misses", "blocks", "downs", "upright", "offfloor", "throws"].forEach(k => { c.totals[k] = 5000; });
   c.allWins = 500; c.quickWins = 99; KO.PRIZES.forEach(p => { c.prizes[p.id] = 1; }); ["speedbag", "heavybag", "rope", "mitts"].forEach(k => { c.drills[k] = 95; });
-  c.mma = { wins: 20, kos: 9, subs: 9, belts: ["a", "b", "c"], defenses: 9, lessons: { a: 1, b: 1, c: 1, d: 1 }, drills: { a: 95, b: 95, c: 95, d: 95 }, challenges: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["x" + i, true])) };
   KO.goalNews(c); assert(c.goals["everything" + (KO.GOALS.length - 1)], "the last one, when all the others are done"); assert.strictEqual(KO.statusName(c), "Legend"); assert.strictEqual(KO.goalLines(c).open.join("; "), ""); assert(c.power <= 99);
 });
 test("the achievements page: medals, points, ranks, kinds, and what is closest", () => {
@@ -362,26 +361,56 @@ test("the trainer's challenge: told before the fight, paid when met, another one
 });
 test("after the world title, the champion defends it again and again", () => {
   const c = KO.newCareer("Kid", "orthodox", 80); let n = 0;
-  while (!KO.careerOver(c)) { knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 3 })); assert(++n < 30); }
-  assert.strictEqual(n, 25); assert.strictEqual(c.belts.length, 5);
+  while (!KO.careerOver(c)) { knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 3 })); assert(++n < 60); }
+  assert.strictEqual(n, 46); assert.strictEqual(c.belts.length, 13);
   const o = KO.nextOpponent(c); assert(o && KO.nextOpponent(c) === o, "the same challenger until the fight"); assert(/world champion/.test(KO.nextText(c)));
-  const f = KO.newFight(c, o, { seed: 4 }); assert.strictEqual(f.rounds, 12); knockOut(f); assert.strictEqual(c.defenses, 1); assert.strictEqual(c.belts.length, 5, "no second belt"); assert(/keep your world title/.test(f.summary)); assert.notStrictEqual(KO.nextOpponent(c).name, o.name);
+  const f = KO.newFight(c, o, { seed: 4 }); assert.strictEqual(f.rounds, 12); knockOut(f); assert.strictEqual(c.defenses, 1); assert.strictEqual(c.belts.length, 13, "no second belt"); assert(/keep your world title/.test(f.summary)); assert.notStrictEqual(KO.nextOpponent(c).name, o.name);
   const back = KO.fixCareer(JSON.parse(JSON.stringify(c))); const again = KO.newFight(back, KO.nextOpponent(back), { seed: 9 }); assert(again.bonus, "still a career fight after saving and loading");
   for (let i = 0; i < 12; i++) knockOut(KO.newFight(back, KO.nextOpponent(back), { seed: 5 })); assert(back.defenses === 13 && back.goals.defenses10);
 });
 // A career as versions 1.2 to 1.6 saved it: four circuits, 11 boxers, the world title in fourth place.
 function oldCareer() {
-  const c = JSON.parse(JSON.stringify(KO.newCareer("Old", "orthodox", 3))), left = [3, 3, 3, 0, 2]; c.version = 1;
-  c.opponents = c.opponents.filter(o => left[o.circuit]-- > 0); c.opponents.forEach(o => { if (o.circuit === 4) o.circuit = 3; }); return c;
+  const c = JSON.parse(JSON.stringify(KO.newCareer("Old", "orthodox", 3))), left = [3, 0, 3, 0, 3, 0, 0, 2, 0, 0], was = [0, 0, 1, 0, 2, 0, 0, 3]; c.version = 1;
+  c.opponents = c.opponents.filter(o => left[o.circuit]-- > 0); c.opponents.forEach(o => { o.circuit = was[o.circuit]; }); return c;
 }
 test("an old career gets the new fights, keeps its boxers, and loses nothing", () => {
   for (const [at, fight, belts] of [[0, 0, 0], [0, 2, 0], [1, 1, 1], [2, 2, 2], [3, 0, 3], [3, 1, 3]]) {
     const c = oldCareer(); assert.strictEqual(c.opponents.length, 11); c.circuit = at; c.fightInCircuit = fight; c.belts = ["a", "b", "c"].slice(0, belts); if (at === 3) c.history.push({ opp: "x", result: "you", how: "KO", round: 1, circuit: 3 });
-    const next = c.opponents.filter(o => o.circuit === at)[fight].name, d = KO.fixCareer(c); assert.strictEqual(d.version, 2); assert.strictEqual(KO.nextOpponent(d).name, next, "the same next opponent");
-    assert.strictEqual(d.opponents.length, 25); KO.CIRCUITS.forEach((ci, i) => assert.strictEqual(d.opponents.filter(o => o.circuit === i).length, ci.fights)); assert.strictEqual(new Set(d.opponents.map(o => o.name)).size, 25, "nobody twice");
-    if (at === 3) { assert.strictEqual(d.circuit, 4); assert.strictEqual(d.belts.length, 4); assert.strictEqual(d.history[0].circuit, 4); }
-    const text = JSON.stringify(d); assert.strictEqual(JSON.stringify(KO.fixCareer(JSON.parse(text))), text, "only once"); let n = 0; while (!KO.careerOver(d)) { knockOut(KO.newFight(d, KO.nextOpponent(d), { seed: 3 })); assert(++n < 30); } assert.strictEqual(d.belts.length, 5);
+    const next = c.opponents.filter(o => o.circuit === at)[fight].name, d = KO.fixCareer(c); assert.strictEqual(d.version, 3); assert.strictEqual(KO.nextOpponent(d).name, next, "the same next opponent");
+    assert.strictEqual(d.opponents.length, 46); KO.CIRCUITS.forEach((ci, i) => assert.strictEqual(d.opponents.filter(o => o.circuit === i).length, ci.fights)); assert.strictEqual(new Set(d.opponents.map(o => o.name)).size, 46, "nobody twice");
+    if (at === 3) { assert.strictEqual(d.circuit, 7); assert.strictEqual(d.belts.length, 7); assert.strictEqual(d.history[0].circuit, 7); }
+    const text = JSON.stringify(d); assert.strictEqual(JSON.stringify(KO.fixCareer(JSON.parse(text))), text, "only once"); let n = 0; while (!KO.careerOver(d)) { knockOut(KO.newFight(d, KO.nextOpponent(d), { seed: 3 })); assert(++n < 60); } assert.strictEqual(d.belts.length, 13); assert.strictEqual(new Set(d.belts).size, 13);
   }
+});
+// A career as versions 1.7 and 1.8 saved it: five circuits, 25 boxers.
+function career18(at, fight) {
+  const c = JSON.parse(JSON.stringify(KO.newCareer("Mid", "orthodox", 8))), was = [0, , 1, , 2, 3, , 4]; c.version = 2;
+  c.opponents = c.opponents.filter(o => was[o.circuit] !== undefined); c.opponents.forEach(o => { o.circuit = was[o.circuit]; }); assert.strictEqual(c.opponents.length, 25);
+  c.circuit = at; c.fightInCircuit = fight; c.belts = ["amateur circuit title", "regional circuit title", "national rankings title", "continental circuit title", "the world championship"].slice(0, at); c.wins = at * 5 + fight; return c;
+}
+test("a career from 1.8.0 gets the new fights and titles, and keeps its place and its next opponent", () => {
+  for (const [at, fight, now] of [[0, 0, 0], [0, 4, 0], [1, 2, 2], [2, 5, 4], [3, 1, 5], [4, 3, 7]]) {
+    const c = career18(at, fight), next = c.opponents.filter(o => o.circuit === at)[fight].name, d = KO.fixCareer(c);
+    assert.strictEqual(d.circuit, now); assert.strictEqual(d.fightInCircuit, fight); assert.strictEqual(KO.nextOpponent(d).name, next, "the same next opponent"); assert.strictEqual(d.belts.length, now, "a belt for every circuit behind you"); assert.strictEqual(d.opponents.length, 46);
+    const text = JSON.stringify(d); assert.strictEqual(JSON.stringify(KO.fixCareer(JSON.parse(text))), text, "only once");
+    let n = 0; while (!KO.careerOver(d)) { knockOut(KO.newFight(d, KO.nextOpponent(d), { seed: 3 })); assert(++n < 60); } assert.strictEqual(new Set(d.belts).size, 13); assert(d.goals.world1 && d.goals.undisputed1 && d.goals.second1 && d.goals.belts13);
+  }
+  // The world champion keeps the title and the defenses, is not paid for it twice, and goes after the other belts.
+  const c = career18(5, 0); c.defenses = 4; c.goals.belts5 = true; c.challenger = { name: "Old Challenger", circuit: 4 }; const d = KO.fixCareer(c);
+  assert.strictEqual(d.circuit, 8); assert.strictEqual(d.defenses, 4); assert(d.belts.includes("the world championship") && d.belts.length === 8 && d.goals.world1); assert(/^Title fight, for the Golden Crown belt: /.test(KO.nextText(d)), KO.nextText(d)); assert(!/Champion of the world/.test(KO.goalNews(d)));
+});
+test("title fights: told before, announced in the ring, and a belt for the winner only", () => {
+  const c = KO.newCareer("Kid", "orthodox", 21); assert.strictEqual(KO.titleAt(c), ""); assert(/^Fight [^,]+$/.test(KO.fightLabel(c)) && /^Next fight: /.test(KO.nextText(c))); assert(!KO.fightStart(KO.newFight(c, KO.nextOpponent(c), { seed: 1 })).some(e => /title fight/.test(e.say || "")));
+  const seen = []; let n = 0;
+  while (!KO.careerOver(c)) {
+    const belt = KO.titleAt(c), had = c.belts.length, text = KO.nextText(c), f = KO.newFight(c, KO.nextOpponent(c), { seed: 3 }), intro = KO.fightStart(f).map(e => e.say || "").join(" ");
+    assert.strictEqual(/title fight, for the /.test(intro), !!belt, intro); assert.strictEqual(/^Title fight, for the /.test(text), !!belt, text); assert.strictEqual(/, for the /.test(KO.fightLabel(c)), !!belt); assert(!/the the|undefined|NaN/.test(intro + text + KO.fightLabel(c)));
+    if (/Knockout Cup/.test(text)) seen.push(text.match(/tournament, (the \w+), fight/)[1]);
+    knockOut(f); assert.strictEqual(c.belts.length, had + (belt ? 1 : 0)); if (belt) { assert.strictEqual(c.belts[had], belt); assert(/You win the |champion of the world!|two weight classes!/.test(f.summary), f.summary); } assert(!/the the|undefined|NaN/.test(f.summary), f.summary); assert(++n < 60);
+  }
+  assert.deepStrictEqual(seen, ["the quarterfinal", "the semifinal", "the final"]); assert(/two weight classes, with 0 title defenses/.test(KO.nextText(c))); assert(/^Defend your title against /.test(KO.fightLabel(c)));
+  // Losing a title fight costs no place and gives no belt: he is still next.
+  const l = KO.newCareer("Kid", "orthodox", 22); l.fightInCircuit = 4; const o = KO.nextOpponent(l), f = KO.newFight(l, o, { seed: 5 }); KO.fightStart(f); f.phase = "down"; f.down = f.you; f.count = 9; f.countNext = 0; f.need = 99; KO.fightTick(f, 0.01, false); assert(f.over && f.result === "them"); assert(l.belts.length === 0 && KO.nextOpponent(l) === o && KO.titleAt(l) === "amateur circuit title");
 });
 // ---- Picking each other up, and throwing (1.7.0) ----
 function inRound(opts, level) { const c = KO.newCareer("Kid", "orthodox", 3), f = KO.newFight(c, KO.newOpponent(KO.makeRng(4), 30, {}), Object.assign({ level: level || "Rookie", seed: 9, throws: true }, opts || {})); KO.fightStart(f); f.phase = "round"; f.t = 1; f.nextAttack = 1e9; f.distance = 0; return f; }
@@ -432,8 +461,12 @@ test("quick fights: by strength, by style, a left-hander, or anyone", () => {
   const c = KO.newCareer("Kid", "orthodox", 1); assert.strictEqual(KO.QUICK.length, 9); for (const q of KO.QUICK) for (let i = 0; i < 5; i++) { const o = KO.quickOpponent(c, q.id, KO.makeRng(i + 1)); if (q.style) assert.strictEqual(o.style, q.style); if (q.stance) assert.strictEqual(o.stance, q.stance); const f = KO.newFight(c, o, { rounds: 4 }); assert(f.rounds === 4 && !f.bonus && f.venue); }
 });
 test("karate and jiu-jitsu are gone from every page and every word", () => {
-  const all = KO.HELP_TEXT + JSON.stringify([KO.GOALS, KO.CATEGORIES, KO.CHALLENGES, KO.TUTORIAL]); assert(!/dojo|karate|jiu/i.test(all)); for (const f of ["www/app.js", "www/sounds.js", "www/draw.js", "www/index.html", "linux/main.js", "package.nix", "scripts/build-linux.sh"]) assert(!/dojo|karate|jiu/i.test(require("fs").readFileSync(__dirname + "/../" + f, "utf8")), f);
+  const all = KO.HELP_TEXT + JSON.stringify([KO.GOALS, KO.CATEGORIES, KO.CHALLENGES, KO.TUTORIAL]); assert(!/dojo|karate|jiu|mixed martial|\bcage\b|\bmma\b/i.test(all)); for (const f of ["www/app.js", "www/sounds.js", "www/draw.js", "www/index.html", "linux/main.js", "package.nix", "scripts/build-linux.sh"]) assert(!/dojo|karate|jiu|mmaPage|\bMMA\b|cageB|startCage|cue_shoot|SPORTS/i.test(require("fs").readFileSync(__dirname + "/../" + f, "utf8")), f);
   const c = KO.newCareer("Kid", "orthodox", 1); c.dojo = { karate: { belt: 3 } }; assert(KO.fixCareer(JSON.parse(JSON.stringify(c))) && KO.profile(c), "a save from the Dojo days still opens");
+  // Mixed Martial Arts was taken out in 1.9.0: a save with a cage career, and medals from it, still opens, keeps its money and status, and the old medals are not counted.
+  const m = KO.newCareer("Kid", "orthodox", 2); m.kicks = 40; m.grappling = 35; m.money = 5000; m.status = 200; m.mma = { wins: 3, kos: 1, belts: ["regional"], drills: { pads: 95 }, lessons: { m1: true }, history: [{ opp: "x", result: "you" }] }; m.goals = { cagewins1: true, sports2: true };
+  const o = KO.fixCareer(JSON.parse(JSON.stringify(m))); assert(o); assert.strictEqual(KO.goalNews(o), "", "nothing is earned by opening it"); assert.strictEqual(KO.goalsDone(o), 0); assert.strictEqual(o.money, 5000); assert.strictEqual(o.status, 200); assert.deepStrictEqual(o.mma, m.mma, "the old data is left alone");
+  assert(!/cage|kicks|grappling|undefined|NaN/i.test(KO.profile(o).join(" ") + KO.achievementText(o) + KO.deleteText(o) + KO.goalLines(o).open.join(" "))); knockOut(KO.newFight(o, KO.nextOpponent(o), { seed: 5 })); assert.strictEqual(o.wins, 1);
 });
 test("old saves and damaged saves are mended, and an old champion goes on", () => {
   const c = oldCareer(); for (const k of ["goals", "totals", "defenses", "bonusMet"]) delete c[k]; c.circuit = 4; c.wins = 11; c.kos = 3; c.belts = ["a", "b", "c", "d"]; c.challenges = { firstko: true };
@@ -456,7 +489,7 @@ test("the home screen's numbers are in order: 1 to 9, then 0, then the letters",
   for (const [f, from] of [["www/app.js", 'page("home", c.name, ['], ["linux/main.js", "const items = [this.label(KO.record(c)"]]) {
     const src = require("fs").readFileSync(__dirname + "/../" + f, "utf8"), i = src.indexOf(from), list = src.slice(i, src.indexOf("Delete my profile", i)); assert(i > 0, f);
     assert(/fightB,/.test(list) && list.indexOf("fightB,") < list.indexOf("2. Gym"), f + ": 1 comes first");
-    assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(list.indexOf("cage ? null : cageB") > list.indexOf("0. Learn") && list.indexOf("cage ? null : cageB") < list.indexOf("A. Achievements"), f + ": M");
+    assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(!/"_?M\. /.test(list), f + ": no M");
   }
 });
 test("the version is the same in every place that names it", () => {
