@@ -27,9 +27,9 @@ straight on. Every punch he throws gives a warning sound first, then lands a mom
 
 Make him miss, and your next punch is a counter that hits much harder. Your punches:
 J jab, K right hand, U left hook, I right hook, O uppercut, M body shot. Punches thrown
-quickly together make a combination. Every punch costs stamina, and a tired boxer hits
+quickly together make a combination. Every punch costs energy, and a tired boxer hits
 softly. C clinches when you are hurt. S tells the round, the clock, and both boxers'
-health and stamina.
+health and energy. When you are too tired to punch or throw, the game says so and reads your energy meter.
 
 Knocked down? Press Space again and again before the referee counts to ten. Three
 knockdowns in one round is a technical knockout. If both boxers are still standing at the
@@ -42,7 +42,7 @@ Both boxers can pick each other up and throw each other, in the ring and in the 
 - **You throw him:** get close and press P. It works best right after he misses, on a tired man, and
   when you have more power than he does. Once he is in the air, a tone rises: press P or Space at the
   very top to slam him, which hurts more than any punch. Too early is only a small bump, and too late,
-  he slips out. It costs a lot of stamina, and you need about twelve seconds before the next one.
+  he slips out. It costs a lot of energy, and you need about twelve seconds before the next one.
 - **He throws you:** a low growl that jumps up means he is reaching around you. Duck with the Down
   arrow, so he can't lift you. Blocking does not help. If he has you in the air, press Space again and
   again (Up in the cage) to get loose before the tone reaches the top.
@@ -194,7 +194,7 @@ arrow settings are on, fighting with just the arrow keys comes first.
 Works with Linda and Orca on Linux, NVDA, JAWS and Narrator on Windows, and TalkBack on
 Android. Every key also has a button, and the buttons never move during a fight. Large
 text, high contrast, round length, and volumes for the sounds and the crowd. Sighted
-players see the ring, both boxers, health and stamina bars, and the round clock.
+players see the ring, both boxers, health and energy bars, and the round clock.
 
 ## Install
 

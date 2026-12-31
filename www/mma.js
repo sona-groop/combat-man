@@ -508,7 +508,7 @@ function defend(s, a) {
   else if (r() < 0.25) ev.push(sayEv(r.pick(["Good defense!", "Nothing there!", "You saw that coming."]), "pbp"));
   return ev;
 }
-function tired(s, cost) { return s.you.stam < cost ? [sndEv("tired", 0, 0.5), sayEv("Too tired. Defend, and breathe.", "help", true)] : null; }
+function tired(s, cost) { return s.you.stam < cost ? [sndEv("tired", 0, 0.5), sayEv("Too tired. Defend, and breathe. " + K.energyMeter(s.you), "help", true)] : null; }
 function strike(s, a) {
   var r = s.rng, y = s.you, b = s.them, A = STRIKES[a], t = tired(s, A.stam), ev = []; if (t) return t;
   var counter = s.t < y.counterUntil, close = s.pos === "cage";
@@ -712,7 +712,7 @@ function status(s) {
   if (s.kind === "lesson") return s.title + ". Step " + ((s.step || 0) + 1) + " of " + s.lesson.steps.length + ".";
   var y = s.you, b = s.them, left = Math.max(0, Math.round(s.len - s.clock)), sick = function (f) { return f.legs < 60 ? ", legs " + Math.round(f.legs) : ""; };
   return "Round " + s.round + " of " + s.rounds + ", " + (left >= 60 ? Math.floor(left / 60) + " minutes " : "") + left % 60 + " seconds left. " + (s.mine && s.mine.name === "throw" ? "You have him in the air" : s.lock && s.lock.name === "throw" ? "He has you in the air" : "You are " + (s.pos === "cage" ? (s.hold === "you" ? "holding him against the cage" : "pressed against the cage") : POS[s.pos].words)) +
-    ". Your health " + Math.round(y.hp) + ", stamina " + Math.round(y.stam) + sick(y) + ". His health " + Math.round(b.hp) + ", stamina " + Math.round(b.stam) + sick(b) + "." + (s.challenge ? " Challenge: " + s.challenge.left(s) : "");
+    ". Your health " + Math.round(y.hp) + ", energy " + Math.round(y.stam) + sick(y) + ". His health " + Math.round(b.hp) + ", energy " + Math.round(b.stam) + sick(b) + "." + (s.challenge ? " Challenge: " + s.challenge.left(s) : "");
 }
 // The number and the order of the buttons never change, so the focus stays where it is.
 function buttons(s) {

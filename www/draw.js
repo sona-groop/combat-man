@@ -50,8 +50,8 @@ function ring(p, f, w, h, contrast) {
   if (f.attack) { var side = f.attack.side, ax = mid + side * 40; p.ring(ax, floor - 200, 14, GOLD, 4); p.text("!", ax, floor - 193, 20, GOLD, "center"); }
   // Scoreboard.
   p.rect(0, 0, w, 96, contrast ? [0, 0, 0] : [0.02, 0.02, 0.05]);
-  bar(p, 20, 30, w * 0.3, "YOU  health", f.you.hp, GREEN, contrast); bar(p, 20, 66, w * 0.3, "stamina", f.you.stam, GOLD, contrast);
-  bar(p, w * 0.66, 30, w * 0.3, "HIM  health", f.them.hp, GREEN, contrast); bar(p, w * 0.66, 66, w * 0.3, "stamina", f.them.stam, GOLD, contrast);
+  bar(p, 20, 30, w * 0.3, "YOU  health", f.you.hp, GREEN, contrast); bar(p, 20, 66, w * 0.3, "energy", f.you.stam, GOLD, contrast);
+  bar(p, w * 0.66, 30, w * 0.3, "HIM  health", f.them.hp, GREEN, contrast); bar(p, w * 0.66, 66, w * 0.3, "energy", f.them.stam, GOLD, contrast);
   var left = Math.max(0, Math.ceil(f.roundLen - f.clock)), mm = Math.floor(left / 60), ss = ("0" + (left % 60)).slice(-2);
   p.text("ROUND " + f.round + " / " + f.rounds, w / 2, 34, 18, contrast ? [1, 1, 0] : WHITE, "center");
   p.text(f.phase === "down" ? "COUNT " + f.count : mm + ":" + ss, w / 2, 74, 28, f.phase === "down" ? RED : GOLD, "center");
@@ -90,7 +90,7 @@ function cage(p, s, w, h, contrast) {
   if (s.attack) { p.ring(c, fl - 240, 15, GOLD, 4); p.text("!", c, fl - 233, 20, GOLD, "center"); }
   var m = (s.mine && s.mine.wind) || s.lock;
   if (m) { var k = Math.min(1, m.t / m.len); p.rect(20, 110, 24, 180, [0.3, 0.3, 0.3]); p.rect(20, 110 + 180 * (1 - k), 24, 180 * k, s.lock ? RED : k > 0.9 ? GREEN : GOLD); }
-  [[y, 20, RED], [b, w - 260, BLUE]].forEach(function (f) { bar(p, f[1], 22, 240, f[0].name, f[0].hp, f[2], contrast); bar(p, f[1], 54, 115, "Stamina", f[0].stam, GREEN, contrast); bar(p, f[1] + 125, 54, 115, "Legs", f[0].legs, GOLD, contrast); });
+  [[y, 20, RED], [b, w - 260, BLUE]].forEach(function (f) { bar(p, f[1], 22, 240, f[0].name, f[0].hp, f[2], contrast); bar(p, f[1], 54, 115, "Energy", f[0].stam, GREEN, contrast); bar(p, f[1] + 125, 54, 115, "Legs", f[0].legs, GOLD, contrast); });
   var left = Math.max(0, Math.ceil(s.len - s.clock));
   p.text("ROUND " + s.round + " OF " + s.rounds, c, 30, 18, contrast ? [1, 1, 0] : GOLD, "center"); p.text(Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + left % 60, c, 62, 26, WHITE, "center");
 }

@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.7.0";
+var VERSION = "1.8.0";
 var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -37,7 +37,7 @@ function landSound(kind, force) { return PUNCHES[kind].body ? "hit_body" : force
 // ---- Levels of play: from simple to advanced ------------------------------------------------------------
 var LEVELS = {
   Rookie: { warn: 1.05, gap: [1.7, 2.7], feint: 0, combo: 0, distance: false, hints: true, dmgIn: 0.7, name: "Rookie: slow warnings, spoken hints, no footwork" },
-  Pro: { warn: 0.72, gap: [1.2, 2.1], feint: 0.08, combo: 0.15, distance: true, hints: false, dmgIn: 1, name: "Pro: distance, body shots and stamina" },
+  Pro: { warn: 0.72, gap: [1.2, 2.1], feint: 0.08, combo: 0.15, distance: true, hints: false, dmgIn: 1, name: "Pro: distance, body shots and energy" },
   Champion: { warn: 0.5, gap: [0.9, 1.7], feint: 0.18, combo: 0.32, distance: true, hints: false, dmgIn: 1.2, name: "Champion: fast punches, feints and combinations" }
 };
 
@@ -363,7 +363,7 @@ function grabHim(f) {
   if (f.t < y.busyUntil) return [];
   if (f.distance > 0 && f.L.distance) return [sayEv("Get close first. Step in with " + stepKey(f) + ".", "help", true)];
   if (f.t < f.liftWait) return [sayEv("Not yet. Catch your breath before you lift again.", "help", true)];
-  if (y.stam < THROW.stam) return [sndEv("tired", 0, 0.5), sayEv("Too tired to lift him.", "help", true)];
+  if (y.stam < THROW.stam) return [sndEv("tired", 0, 0.5), sayEv("Too tired to lift him. " + energyMeter(y), "help", true)];
   var counter = f.t < y.counterUntil, chance = clamp(0.3 + (y.s.power - b.s.power) / 160 + (counter ? 0.3 : 0) + (100 - b.stam) / 400 - (f.level === "Champion" ? 0.08 : 0), 0.08, 0.85);
   y.block = false; y.stam -= THROW.stam; y.busyUntil = f.t + 0.8; f.liftWait = f.t + THROW.wait; f.combo = [];
   if (r() < chance) {
@@ -405,7 +405,7 @@ function fightKey(f, a) {
   }
   var P = PUNCHES[a]; if (!P) return ev;
   if (f.t < y.busyUntil) return ev;
-  if (y.stam < P.stam) return [sndEv("tired", 0, 0.5), sayEv("Too tired to punch. Block and breathe.", "help", true)];
+  if (y.stam < P.stam) return [sndEv("tired", 0, 0.5), sayEv("Too tired to punch. Block and breathe. " + energyMeter(y), "help", true)];
   y.block = false; y.thrown++; f.stats.thrown[a] = (f.stats.thrown[a] || 0) + 1; y.stam -= P.stam * (1.2 - y.s.stamina / 250);
   y.busyUntil = f.t + P.speed * (1.25 - y.s.speed / 220);
   var pan = a === "hook" ? -0.5 : a === "hook2" ? 0.5 : 0;
@@ -580,9 +580,11 @@ function withRewards(f, o) {
 }
 function times(n) { return n === 1 ? "once" : n === 2 ? "twice" : n + " times"; }
 function gain(c, stat, n) { c[stat] = clamp((c[stat] || 20) + n, 1, 99); }   // Kicks and Grappling start at 20, the first time you go into the cage
+// 1.8.0: the energy meter, said whenever you are too tired. (The number is b.stam; the stat called stamina decides how fast it comes back.)
+function energyMeter(b) { return "Energy meter: " + Math.max(0, Math.floor(b.stam)) + " of 100."; }
 function fightStatus(f) {
   var y = f.you, b = f.them, left = Math.max(0, Math.round(f.roundLen - f.clock));
-  return (f.lift ? (f.lift.by === "you" ? "You have him in the air! " : "He has you in the air! ") : "") + "Round " + f.round + " of " + f.rounds + ", " + left + " seconds left. Your health " + Math.round(y.hp) + ", stamina " + Math.round(y.stam) + ". His health " + Math.round(b.hp) + ", stamina " + Math.round(b.stam) + ". You are " + distWords(f) + "." + (f.challenge ? " Challenge: " + f.challenge.left(f) : f.bonus ? " Your trainer's challenge: " + f.bonus.left(f) : "");
+  return (f.lift ? (f.lift.by === "you" ? "You have him in the air! " : "He has you in the air! ") : "") + "Round " + f.round + " of " + f.rounds + ", " + left + " seconds left. Your health " + Math.round(y.hp) + ", energy " + Math.round(y.stam) + ". His health " + Math.round(b.hp) + ", energy " + Math.round(b.stam) + ". You are " + distWords(f) + "." + (f.challenge ? " Challenge: " + f.challenge.left(f) : f.bonus ? " Your trainer's challenge: " + f.bonus.left(f) : "");
 }
 // The on-screen buttons for a fight. The number and order stay the same.
 function fightButtons(f) {
@@ -711,7 +713,7 @@ var CHALLENGES = [
   special("threedown", "knockout", "Three times down", "Knock him down three times in one fight. Six rounds.", { lvl: 32, style: "brawler", chin: 60 }, 6, 600, "power", reach(function (f) { return f.them.kdTotal; }, 3, "Knockdowns")),
   special("earlynight", "knockout", "Early night", "Knock out a good boxer before the end of round three.", { lvl: 50, style: "outboxer", chin: 60 }, 3, 700, "power", KNOCKOUT),
 
-  special("shortbreath", "odds", "Short of breath", "You start with only 10 stamina, and your stamina stat is cut in half. Pace yourself and win. Three rounds.", { lvl: 32, style: "swarmer" }, 3, 600, "stamina", WIN, { set: function (f) { f.you.stam = 10; f.you.s.stamina = Math.round(f.you.s.stamina / 2); } }),
+  special("shortbreath", "odds", "Short of breath", "You start with only 10 energy, and your stamina stat is cut in half. Pace yourself and win. Three rounds.", { lvl: 32, style: "swarmer" }, 3, 600, "stamina", WIN, { set: function (f) { f.you.stam = 10; f.you.s.stamina = Math.round(f.you.s.stamina / 2); } }),
   special("softhands", "odds", "Sore hands", "Your hands hurt: your power is cut in half. Win on skill. Four rounds.", { lvl: 34, style: "outboxer" }, 4, 650, "speed", WIN, { set: function (f) { f.you.s.power = Math.round(f.you.s.power / 2); } }),
   special("behind", "odds", "Behind on the cards", "The judges gave him the first two rounds. The fight starts at round 3 of 6. Win it.", { lvl: 36, style: "outboxer" }, 6, 700, "stamina", WIN,
     { set: function (f) { f.round = 3; f.scores.forEach(function (card) { card.push([9, 10], [9, 10]); }); } }),
@@ -736,7 +738,7 @@ var CHALLENGES = [
     winWith(function (f) { return /decision/.test(f.how); }, function () { return "Win on the judges' cards."; })),
   special("cleansweep", "distance", "Clean sweep", "Win, and do not lose one round on the first judge's card. Four rounds.", { lvl: 34, style: "outboxer" }, 4, 700, "footwork", winWith(function (f) { return !lostRounds(f); }, function (f) { return "Rounds lost: " + lostRounds(f) + ". None allowed."; })),
   special("eight", "distance", "Eight rounds", "Win a fight of eight rounds.", { lvl: 42, style: "swarmer", chin: 85 }, 8, 900, "stamina", WIN),
-  special("fresh", "distance", "Fresh legs", "Win a six-round fight, and finish with at least 30 stamina.", { lvl: 40, style: "counter" }, 6, 900, "stamina", winWith(function (f) { return f.you.stam >= 30; }, function (f) { return "Win, with 30 stamina at the end. You have " + Math.round(f.you.stam) + "."; })),
+  special("fresh", "distance", "Fresh legs", "Win a six-round fight, and finish with at least 30 energy.", { lvl: 40, style: "counter" }, 6, 900, "stamina", winWith(function (f) { return f.you.stam >= 30; }, function (f) { return "Win, with 30 stamina at the end. You have " + Math.round(f.you.stam) + "."; })),
   special("marathon", "distance", "The marathon", "Twelve rounds against a man who will not go away. Win.", { lvl: 50, style: "swarmer", chin: 96, stamina: 95 }, 12, 1500, "stamina", WIN),
 
   special("contender", "world", "The contender", "Beat the number one contender. Six rounds.", { lvl: 64, style: "brawler" }, 6, 1200, "power", WIN),
@@ -1111,12 +1113,12 @@ var TUTORIAL = [
     sayD: "This low thump is a body shot. Block it: press the Down arrow. When a body shot is coming, Down blocks it instead of ducking.", wrongD: "For a body shot, block with the Down arrow." },
   { say: "Here's the secret of boxing: make him miss, then punch right away. That's a counter, and it hits much harder. Slip this jab, then press J at once.", sound: "cue_straight", pan: 0, want: ["slipL", "slipR"], then: ["jab", "cross", "hook", "hook2", "upper", "body"], ok: "Beautiful counter!", wrong: "First slip with Left or Right arrow, then punch." },
   { say: "If you get knocked down, the referee counts to ten. Press Space again and again to get back up before ten. Try it: press Space five times.", want: ["space", "blockOn"], times: 5, ok: "You're up!" },
-  { say: "During a fight, S tells you the round, the clock, and both boxers' health and stamina. Press S.", want: ["status"], ok: "In a fight you'd hear it all now." },
+  { say: "During a fight, S tells you the round, the clock, and both boxers' health and energy. Press S.", want: ["status"], ok: "In a fight you'd hear it all now." },
   { say: "When you're hurt, C clinches: you hold on, and the referee breaks you up. It buys you a breather. Press C.", want: ["clinch"], ok: "Good. Use it when you're in trouble." },
   { say: "On Pro and Champion, distance matters. The Up arrow steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press the Up arrow.", want: ["forward"], ok: "You're in close.",
     sayD: "On Pro and Champion, distance matters. Page Up steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press Page Up." },
   { say: "Now let's put it together, slowly. I'll throw six punches at you. Listen for each warning and make me miss.", practice: 6, ok: "" },
-  { say: "That's everything! Remember: listen, make him miss, then counter. Watch your stamina. Your trainer will help between rounds, and F1 has all the keys. When you want more, there is a second lesson on the home screen, key 0: how to pick a man up, and throw him. Let's go win some fights!", done: true }
+  { say: "That's everything! Remember: listen, make him miss, then counter. Watch your energy. Your trainer will help between rounds, and F1 has all the keys. When you want more, there is a second lesson on the home screen, key 0: how to pick a man up, and throw him. Let's go win some fights!", done: true }
 ];
 // The second lesson: picking a man up, and throwing him. sayD: dodging with the arrows; sayA: fighting with just the arrows.
 var THROW_TUTORIAL = [
@@ -1290,12 +1292,12 @@ function tutorialButtons(x) {
 var HELP_TEXT = [
   NAME + " " + VERSION + ": a boxing career, from your first amateur bout to a world title, called by AI announcers. For blind and sighted players. Use headphones: you hear your opponent's punches coming from the left, the right, or straight on.",
   "Fighting. Every punch he throws gives a warning sound first, then lands a moment later. A sharp snap straight ahead is a jab or right hand: slip it with the Left or Right arrow, or block. A swoosh from one side is a hook: duck it with the Down arrow. A rising whoop is an uppercut: lean back with Shift. A low thump is a body shot: block it. Make him miss, and your next punch is a counter that hits much harder.",
-  "Your punches: J jab, K right hand, U left hook, I right hook, O uppercut, M body shot. Punches thrown quickly together make a combination. Every punch costs stamina; a tired boxer hits softly. Hold Space to block. C clinches when you are hurt. S tells the round, the clock, and both boxers' health and stamina.",
-  "Pick him up and throw him: when you are close, press P. It works best right after he misses, on a tired man, and when you have more power than he does. Once he is in the air a tone rises: press P or Space at the very top to slam him, which hurts more than any punch. Too early is only a small bump, and too late he slips out. It costs a lot of stamina, and you need about twelve seconds before the next one. He can throw you, too. A low growl that jumps up means he is reaching around you: duck with the Down arrow, so he can't lift you. Blocking does not help. If he has you in the air, press Space again and again to get loose before the tone reaches the top. The lesson for it is key 0 on the home screen. You can turn throws off in Settings, for boxing with punches only.",
+  "Your punches: J jab, K right hand, U left hook, I right hook, O uppercut, M body shot. Punches thrown quickly together make a combination. Every punch costs energy; a tired boxer hits softly. Hold Space to block. C clinches when you are hurt. S tells the round, the clock, and both boxers' health and energy.",
+  "Pick him up and throw him: when you are close, press P. It works best right after he misses, on a tired man, and when you have more power than he does. Once he is in the air a tone rises: press P or Space at the very top to slam him, which hurts more than any punch. Too early is only a small bump, and too late he slips out. It costs a lot of energy, and you need about twelve seconds before the next one. He can throw you, too. A low growl that jumps up means he is reaching around you: duck with the Down arrow, so he can't lift you. Blocking does not help. If he has you in the air, press Space again and again to get loose before the tone reaches the top. The lesson for it is key 0 on the home screen. You can turn throws off in Settings, for boxing with punches only.",
   "Your career: " + CIRCUITS.reduce(function (n, x) { return n + x.fights; }, 0) + " fights on " + CIRCUITS.length + " circuits: " + CIRCUITS.map(function (x) { return x.name.replace("the ", "") + ", " + x.fights; }).join("; ") + ". Win the last fight of a circuit, and you win its belt and move up. The home screen tells you which fight is next.",
   "Distance (Pro and Champion): up close, at mid range, or out of range. Only the jab and the right hand reach from mid range. Up arrow steps in, Page Down steps back.",
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
-  "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
+  "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and energy. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen. There are " + CHALLENGES.length + " special fights in " + GROUPS.length + " groups, from first steps to world class, each with a goal, like a first-round knockout, 12 misses, 20 jabs, winning while already hurt, or throwing a man three times. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
   "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, training, and prizes, like 10 wins, 500 punches landed, or 10 throws. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals raise your status. The page tells you which three you are closest to.",
   "Prizes: every fight you win brings money and a prize, in the ring and in the cage, and in quick fights and challenges too. A career win pays its purse; every other win pays 100 to 300 dollars. The prize can be more money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
@@ -1319,7 +1321,7 @@ return {
   makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, nextText: nextText, deleteText: deleteText, TRAINER_GOALS: TRAINER_GOALS, trainerGoal: trainerGoal, GROUPS: GROUPS, groupLines: groupLines, GOALS: GOALS, PRIZES: PRIZES, CATEGORIES: CATEGORIES, setPrizes: setPrizes, rewards: rewards, prizeLines: prizeLines, prizesWon: prizesWon, wear: wear, robeText: robeText, medal: medal, statusName: statusName, statusText: statusText, count: count, losses: losses, achievementText: achievementText, categoryLines: categoryLines, nearestGoals: nearestGoals, goalsDone: goalsDone, goalNews: goalNews, goalLines: goalLines, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
   setDamage: setDamage, CHALLENGES: CHALLENGES, challenge: challenge, challengeOpponent: challengeOpponent, challengeLines: challengeLines, challengesDone: challengesDone,
     fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow, fightDodge: fightDodge, tutorialDodge: tutorialDodge,
-  newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,
+  newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, energyMeter: energyMeter, fightButtons: fightButtons, autoFight: autoFight,
   newDrill: newDrill, drillStart: drillStart, drillTick: drillTick, drillKey: drillKey, drillButtons: drillButtons,
   QUICK: QUICK, quickOpponent: quickOpponent, TUTORIAL: TUTORIAL, THROW_TUTORIAL: THROW_TUTORIAL, newTutorial: newTutorial, tutorialStart: tutorialStart, tutorialTick: tutorialTick, tutorialKey: tutorialKey, tutorialButtons: tutorialButtons
 };

@@ -441,4 +441,22 @@ test("old saves and damaged saves are mended, and an old champion goes on", () =
   for (const k of ["gear", "history", "belts", "drills", "challenges", "goals", "totals", "prizes"]) { const x = Object.assign(JSON.parse(JSON.stringify(d)), { [k]: null }); assert(KO.profile(KO.fixCareer(x)).length === 6, k); KO.goalNews(x); }
   assert.strictEqual(KO.fixCareer({ opponents: null, power: 1 }), null); assert(/cannot be undone/.test(KO.deleteText(d)) && /Old/.test(KO.deleteText(d)));
 });
+test("too tired to punch or throw: the energy meter is read out, and S reads the same number", () => {
+  for (const [key, words] of [["jab", /^Too tired to punch\. Block and breathe\. Energy meter: 1 of 100\.$/], ["throw", /^Too tired to lift him\. Energy meter: 1 of 100\.$/]]) {
+    const f = KO.newFight(KO.newCareer("Kid", "orthodox", 1), KO.newOpponent(KO.makeRng(3), 30, {}), { level: "Rookie", roundLen: 60, seed: 5, throws: true }); KO.fightStart(f);
+    for (let i = 0; i < 400 && f.phase !== "fight"; i++) KO.fightTick(f, 0.05);
+    f.attack = null; f.nextAttack = f.t + 9; f.dist = "close"; f.liftWait = 0; f.you.busyUntil = 0; f.you.stam = 1.4;
+    const said = JSON.stringify(KO.fightKey(f, key)), texts = KO_texts(said); assert(texts.some(t => words.test(t)), key + ": " + said);
+    assert(/Your health \d+, energy 1\./.test(KO.fightStatus(f)), KO.fightStatus(f));
+  }
+  assert.strictEqual(KO.energyMeter({ stam: -2 }), "Energy meter: 0 of 100.");
+});
+function KO_texts(json) { return JSON.parse(json).map(e => e.text || e.say || "").filter(Boolean); }
+test("the home screen's numbers are in order: 1 to 9, then 0, then the letters", () => {
+  for (const [f, from] of [["www/app.js", 'page("home", c.name, ['], ["linux/main.js", "const items = [this.label(KO.record(c)"]]) {
+    const src = require("fs").readFileSync(__dirname + "/../" + f, "utf8"), i = src.indexOf(from), list = src.slice(i, src.indexOf("Delete my profile", i)); assert(i > 0, f);
+    assert(/fightB,/.test(list) && list.indexOf("fightB,") < list.indexOf("2. Gym"), f + ": 1 comes first");
+    assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(list.indexOf("cage ? null : cageB") > list.indexOf("0. Learn") && list.indexOf("cage ? null : cageB") < list.indexOf("A. Achievements"), f + ": M");
+  }
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

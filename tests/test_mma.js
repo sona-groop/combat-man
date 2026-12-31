@@ -144,4 +144,9 @@ test("files: the Linux installers and the web page all carry the cage", () => {
   for (const f of ["package.nix", "scripts/build-linux.sh", "www/index.html", "linux/main.js"]) assert(fs.readFileSync(__dirname + "/../" + f, "utf8").includes("lessons.js"), f + " carries the lessons");
   assert(!/dojo|karate|jiu-?jitsu (?!:)/i.test(fs.readFileSync(__dirname + "/../www/mma.js", "utf8").replace(/jiujitsu/g, "")));
 });
+test("too tired in the cage: the energy meter is read out", () => {
+  const s = MMA.newSession(career(50), "fight", "", { seed: 4, level: "Pro", opponent: Object.assign(MMA.newFighter(KO.makeRng(7), 40, {}, "allround"), { org: 0 }) }); MMA.start(s); s.wait = 0; MMA.tick(s, 0.01, false); s.next = 1e9; s.you.busyUntil = 0; s.you.stam = 1.4;
+  const said = JSON.stringify(MMA.key(s, "round")); assert(said.includes("Too tired. Defend, and breathe. Energy meter: 1 of 100."), said); assert(/Your health \d+, energy 1/.test(MMA.status(s)), MMA.status(s));
+  assert.strictEqual(KO.energyMeter({ stam: 7.9 }), "Energy meter: 7 of 100.");
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));
