@@ -459,4 +459,8 @@ test("the home screen's numbers are in order: 1 to 9, then 0, then the letters",
     assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(list.indexOf("cage ? null : cageB") > list.indexOf("0. Learn") && list.indexOf("cage ? null : cageB") < list.indexOf("A. Achievements"), f + ": M");
   }
 });
+test("the version is the same in every place that names it", () => {
+  const read = f => require("fs").readFileSync(__dirname + "/../" + f, "utf8"), v = read("www/boxing.js").match(/var VERSION = "([^"]+)"/)[1];
+  assert.strictEqual(read("package.nix").match(/version = "([^"]+)"/)[1], v, "package.nix"); assert.strictEqual(JSON.parse(read("windows/app/package.json")).version, v, "Windows"); assert.strictEqual(read("mobile/android/build.sh").match(/VERSION_NAME:-([^}]+)}/)[1], v, "Android");
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));
