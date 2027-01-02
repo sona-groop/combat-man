@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.9.0";
+var VERSION = "1.10.0";
 var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -28,9 +28,13 @@ function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function sayEv(t, who, urgent) { return { say: t, who: who || "pbp", urgent: !!urgent }; }
 function sndEv(n, pan, vol) { return { sound: n, pan: pan || 0, vol: vol === undefined ? 1 : vol }; }
-// Punch sounds come in three versions (hit_head, hit_head_2, hit_head_3): a different one each time.
-var VARIED = { hit_jab: 1, hit_head: 1, hit_heavy: 1, hit_body: 1, block: 1, whiff: 1 };
-function hitEv(r, n, pan, vol) { var k = VARIED[n] ? Math.floor(r() * 3) : 0; return sndEv(n + (k ? "_" + (k + 1) : ""), pan, vol); }
+// The crowd answers (1.10.0): fan events follow the crowd's own switch and volume, and there is no crowd at sparring.
+function fanEv(f, n, vol) { return f.sparring ? [] : [{ sound: n, pan: 0, vol: vol === undefined ? 1 : vol, fan: true }]; }
+// The voice of the one who is hit, for big punches and body shots: him (grunt), or you (hurt).
+function painEv(snd, mine, pan) { return /^hit_(heavy|body)$/.test(snd) ? [sndEv(mine ? "hurt" : "grunt", pan, snd === "hit_heavy" ? 0.9 : 0.6)] : []; }
+// Punch sounds come in several versions (hit_head, hit_head_2, ...): a different one each time.
+var VARIED = { hit_jab: 6, hit_head: 6, hit_heavy: 6, hit_body: 6, block: 3, whiff: 3 };
+function hitEv(r, n, pan, vol) { var k = VARIED[n] ? Math.floor(r() * VARIED[n]) : 0; return sndEv(n + (k ? "_" + (k + 1) : ""), pan, vol); }
 // Which landing sound: by the punch, and by how hard it really hit (force is the same scale as before 1.3.0).
 function landSound(kind, force) { return PUNCHES[kind].body ? "hit_body" : force > 4.8 ? "hit_heavy" : kind === "jab" ? "hit_jab" : "hit_head"; }
 
@@ -250,6 +254,7 @@ function startRound(f) {
   f.nextAttack = f.t + 2.5; f.attack = null; f.lift = null; f.grabWait = f.t + 6;
   ev.push(sayEv(f.sparring ? "Go ahead, touch gloves and work." : "Round " + f.round + "!", f.sparring ? "trainer" : "ring"), sayEv("Box!", "ref", true));
   if (f.L.distance) { f.distance = 1; ev.push(sndEv("steps", 0, 0.5)); }
+  ev = ev.concat(fanEv(f, "cheer", 0.6));
   return ev;
 }
 function distWords(f) { return ["up close", "at mid range", "out of range"][f.distance]; }
@@ -320,7 +325,7 @@ function attackLands(f) {
   } else {
     var dmg = DMG * P.dmg * (0.55 + b.s.power / 110) * STYLES[f.opp.style].power * mult * f.L.dmgIn * (b.stam < 20 ? 0.6 : 1) * (1.25 - y.s.chin / 250) * (f.sparring ? 0.5 : 1);
     if (blocked) { f.stats.blocks++; y.stam = clamp(y.stam - 2, 0, 100); ev.push(hitEv(r, "block", a.side * 0.6, 0.9)); }
-    else { f.stats.taken++; f.stats.run = 0; ev.push(hitEv(r, landSound(a.kind, dmg * 0.5 / DMG), a.side * 0.6, 1), { crowd: 0.75 }); }
+    else { f.stats.taken++; f.stats.run = 0; var snd = landSound(a.kind, dmg * 0.5 / DMG); ev.push(hitEv(r, snd, a.side * 0.6, 1), { crowd: 0.75 }); ev = ev.concat(painEv(snd, true, 0), snd === "hit_heavy" && y.hp - dmg > 0 ? fanEv(f, "ooh", 0.5) : []); }
     hurt(f, y, dmg, P.body ? dmg * 1.6 : dmg * 0.3);
     b.landed += blocked ? 0 : 1; b.roundLanded += blocked ? 0.3 : 1; b.dmg += dmg; b.roundDmg += dmg;
     if (!blocked && dmg * 0.5 / DMG > 5) ev.push(sayEv(r.pick(["Big " + P.name + " lands!", "Ooh, a hard " + P.name + "!", "He's caught by the " + P.name + "!"]), "pbp"));
@@ -371,7 +376,8 @@ function slamDown(f, mine) {
   if (mine) { f.stats.throws++; if (top) f.stats.slams++; f.stats.last = "throw"; f.stats.lastCounter = false; f.stats.run++; f.stats.bestRun = Math.max(f.stats.bestRun, f.stats.run); } else { f.stats.tossed++; f.stats.taken++; f.stats.run = 0; }
   if (f.L.distance) f.distance = 1;
   b.busyUntil = f.t + (mine ? 1.4 : 0.6); f.nextAttack = f.t + 2; if (!mine) y.busyUntil = f.t + 0.5;
-  var ev = [hitEv(r, top ? "takedown" : "mat", 0, 1), { crowd: top ? 1 : 0.8 }]; if (top) ev.push(sndEv("thud", 0, 0.9));
+  var ev = [hitEv(r, top ? "takedown" : "mat", 0, 1), { crowd: top ? 1 : 0.8 }]; if (top) ev.push(sndEv("thud", 0, 0.9), sndEv(mine ? "grunt" : "hurt", 0, 0.8));
+  if (mine && top && to.hp > 0) ev = ev.concat(fanEv(f, "cheer", 0.7));
   ev.push(sayEv(!mine ? "He throws you to the canvas!" : top ? r.pick(["What a throw! He lands flat on his back!", "He slams him to the canvas!", "Up, over, and down! What a slam!"]) : "He drops him. Not much of a throw. Wait for the very top of the tone.", "pbp", true));
   if (to.hp <= 0) { if (mine) f.stats.slamDowns++; return ev.concat(knockdown(f, to)); }
   ev.push(sayEv(mine ? "He gets up again. Box!" : "Up you get. Box!", "ref"));
@@ -389,7 +395,7 @@ function grabHim(f) {
   y.block = false; y.stam -= THROW.stam; y.busyUntil = f.t + 0.8; f.liftWait = f.t + THROW.wait; f.combo = [];
   if (r() < chance) {
     y.counterUntil = 0; f.attack = null; f.lift = { by: "you", t: 0, len: 1.4 + r() * 0.7, band: -1 };
-    return [sndEv("clinch", 0, 0.9), { crowd: 0.9 }, sayEv("You pick him up! Slam him at the top of the tone!", "pbp", true)];
+    return [sndEv("clinch", 0, 0.9), sndEv("strain", 0, 0.8), { crowd: 0.9 }, sayEv("You pick him up! Slam him at the top of the tone!", "pbp", true)];
   }
   return [sndEv("cloth", 0, 0.6), sayEv(r.pick(["He pushes your arms away.", "You can't lift him.", "He keeps his feet on the ground."]), "pbp")];
 }
@@ -453,12 +459,13 @@ function fightKey(f, a) {
   f.stats.landed[a] = (f.stats.landed[a] || 0) + 1;
   f.stats.last = a; f.stats.lastCounter = counter; f.stats.run++; f.stats.bestRun = Math.max(f.stats.bestRun, f.stats.run);
   if (f.combo.length >= 3) { f.stats.bestCombo = Math.max(f.stats.bestCombo, f.combo.length); if (!f.combo.counted) { f.combo.counted = true; f.stats.combos++; } }
-  ev.push(hitEv(r, landSound(a, dmg * 0.5 / DMG), pan, 1), { crowd: 0.8 });
+  var snd = landSound(a, dmg * 0.5 / DMG); ev.push(hitEv(r, snd, pan, 1), { crowd: 0.8 });
+  ev = ev.concat(painEv(snd, false, pan * 0.5)); if (snd === "hit_heavy" && b.hp > 0) ev = ev.concat(fanEv(f, "ooh", 0.5));
   if (counter && r() < 0.6) ev.push(sayEv(r.pick(["What a counter!", "Beautiful counter " + P.name + "!", "Makes him pay!"]), "pbp"));
   else if (f.combo.length >= 3 && r() < 0.5) ev.push(sayEv("A " + f.combo.length + "-punch combination!", "pbp"));
   else if (dmg * 0.5 / DMG > 5.5 && r() < 0.6) ev.push(sayEv(r.pick(["Big " + P.name + "!", "Oh, he felt that " + P.name + "!", "A thudding " + P.name + "!"]), "pbp"));
   if (b.hp <= 0) return ev.concat(knockdown(f, b));
-  if (b.hp < 30 && !f.themHurt) { f.themHurt = true; ev.push(sayEv("He's hurt! He's in trouble!", "pbp", true), { crowd: 1 }); }
+  if (b.hp < 30 && !f.themHurt) { f.themHurt = true; ev.push(sayEv("He's hurt! He's in trouble!", "pbp", true), { crowd: 1 }); ev = ev.concat(fanEv(f, "cheer", 0.6)); }
   return ev;
 }
 // ---- Knockdowns ----
@@ -470,6 +477,7 @@ function knockdown(f, who) {
   ev.push(sayEv(who.mine ? "Down goes " + who.s.name.split(" ")[0] + "! You're down!" : "Down goes " + who.s.name.split(" ")[0] + "!", "pbp", true));
   if (who.mine) ev.push(sayEv("Get up! Press Space again and again to get up before ten!", "help", true));
   if (who.kd >= 3 && !f.sparring) { f.down = null; return ev.concat(stopFight(f, who === f.you ? "them" : "you", "TKO", "three knockdowns in the round")); }
+  ev = ev.concat(who.mine ? fanEv(f, "ooh", 1) : fanEv(f, "cheer_big", 0.8));
   if (f.sparring) { f.down = null; f.phase = "round"; who.hp = 40; return ev.concat([sayEv("Easy, easy. That's sparring. Shake it off.", "trainer")]); }
   return ev;
 }
@@ -497,10 +505,10 @@ function getUpKey(f, a) {
 function standUp(f, who) {
   who.hp = clamp(25 + who.s.chin / 4 - who.kdTotal * 5, 15, 55); who.stam = Math.max(who.stam, 40);
   f.phase = "round"; f.down = null; f.nextAttack = f.t + 2.2; f.hurtWarned = false; f.themHurt = false;
-  return [sayEv((who.mine ? "You beat the count!" : who.s.name.split(" ")[0] + " beats the count!") + " He's up at " + f.count + "!", "pbp", true), sayEv("Box!", "ref", true), { crowd: 0.9 }];
+  return [sayEv((who.mine ? "You beat the count!" : who.s.name.split(" ")[0] + " beats the count!") + " He's up at " + f.count + "!", "pbp", true), sayEv("Box!", "ref", true), { crowd: 0.9 }].concat(fanEv(f, "cheer", 0.6));
 }
 function stopFight(f, winner, how, why) {
-  var ev = [sndEv("bell_end", 0, 1), { crowd: 1 }];
+  var ev = [sndEv("bell_end", 0, 1), { crowd: 1 }].concat(fanEv(f, "cheer_big", 1));
   f.over = false; f.phase = "over"; f.result = winner; f.how = how;
   var w = winner === "you" ? f.you : f.them;
   ev.push(sayEv("It's all over! " + w.s.name + " wins by " + (how === "KO" ? "knockout" : "technical knockout") + " in round " + f.round + "!", "pbp", true));
@@ -557,7 +565,7 @@ function decision(f) {
     f.how = unanimous ? "unanimous decision" : "split decision";
     var w = f.result === "you" ? f.you : f.them;
     ev.push(sayEv("Ladies and gentlemen, we go to the scorecards. " + read + ". For the winner by " + f.how + "... " + w.s.name + "!", "ring", true));
-    ev.push({ crowd: 1 }, { music: f.result === "you" ? "victory" : "defeat" });
+    ev = ev.concat(fanEv(f, "cheer_big", 0.9)); ev.push({ crowd: 1 }, { music: f.result === "you" ? "victory" : "defeat" });
   } else { f.result = "draw"; f.how = "draw"; ev.push(sayEv("The scorecards read " + read + ". This fight is a draw!", "ring", true)); }
   return ev.concat(finish(f));
 }

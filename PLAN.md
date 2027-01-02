@@ -96,3 +96,12 @@ Every key also has a button, as now.
   circuit, the road to undisputed champion (a belt in every fight) and a second weight class.
   moreFights moves a career from 1.8.0 or older to its new place, with the belts of the new circuits
   that it has already passed. Seven new achievements.
+
+## Step 7 (1.10.0): new real sounds (2027-01-02)
+
+- Josh asked for new sounds from anywhere, uncompressed. 47 new recordings from the USC film school's
+  library (CC0, archive.org), and a real fight crowd mixed into the crowd. All earlier recordings but the crowd are unchanged.
+- The game says a plain name ("grunt"), and version() in www/sounds.js gives the next version of it.
+  Crowd answers are events with fan: true; they follow the crowd's switch and volume, never at sparring.
+- New versions of a punch must stay near the tone of the old ones, so a jab never sounds like a body shot.
+- BigSoundBank asks that programs do not download from it, and OpenGameArt shuts AI programs out: leave both alone.

@@ -199,11 +199,11 @@ test("punches: every landing, block and miss sound exists, in three versions, an
   for (let i = 0; i < 300; i++) { f.t += 1; f.you.busyUntil = 0; f.you.stam = 100; f.them.hp = 100; for (const e of KO.fightKey(f, i % 2 ? "jab" : "body")) if (e.sound) heard.add(e.sound); }
   for (const s of heard) assert(SK.SOUND_NAMES.includes(s), "a sound the game knows: " + s);
   assert(heard.has("hit_jab") && heard.has("hit_body"), "jabs and body shots have their own sounds");
-  assert([...heard].some(s => /_[23]$/.test(s)), "the versions are used");
+  assert([...heard].some(s => /_[2-6]$/.test(s)), "the versions are used");
 });
 test("real recordings: every one is in www/sounds as uncompressed 24-bit, 48,000 Hz stereo WAV, with a backup", () => {
   const SK = require("../www/sounds.js"), fs = require("fs"), path = require("path");
-  assert(SK.RECORDED.length >= 19);
+  assert(SK.RECORDED.length >= 72);
   for (const n of SK.RECORDED) {
     const b = fs.readFileSync(path.join(__dirname, "..", "www", "sounds", n + ".wav"));
     assert.strictEqual(b.toString("ascii", 0, 4) + b.toString("ascii", 8, 12), "RIFFWAVE", n);
@@ -215,6 +215,26 @@ test("real recordings: every one is in www/sounds as uncompressed 24-bit, 48,000
   const c = KO.newCareer("Kid", "orthodox", 3), f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 2 }); KO.fightStart(f);
   f.phase = "down"; f.down = f.them; f.count = 9; f.countNext = 0; f.them.kdTotal = 9; f.them.s.chin = 0;
   const ev = KO.fightTick(f, 0.01, false); assert.strictEqual(ev.filter(e => /^bell/.test(e.sound || "")).map(e => e.sound).join(), "bell_end");
+});
+test("grunts, gasps and cheers: the right ones, never at sparring, and every version is a real sound", () => {
+  const SK = require("../www/sounds.js");
+  for (const n of Object.keys(SK.VERSIONS)) {
+    const got = new Set(); for (let i = 0; i < SK.VERSIONS[n] * 2; i++) got.add(SK.version(n));
+    assert.strictEqual(got.size, SK.VERSIONS[n], n); for (const v of got) assert(SK.RECORDED.includes(v), v);
+    assert(n === "thud" || n === "mitt" || n === "bagtap" || SK.GUIDE[n], n + " is explained in Help");
+  }
+  assert.strictEqual(SK.version("cue_hook"), "cue_hook", "the warnings never change");
+  const c = KO.newCareer("Kid", "orthodox", 3), heard = s => {
+    const f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 5, sparring: s }); KO.fightStart(f); f.phase = "round"; f.nextAttack = 1e9; const all = [];
+    for (let i = 0; i < 200; i++) { f.t += 1; f.you.busyUntil = 0; f.you.stam = 100; f.them.hp = 100; all.push(...KO.fightKey(f, i % 2 ? "upper" : "body")); }
+    f.them.hp = 0.01; f.them.s.chin = 0; for (let i = 0; i < 40 && f.phase === "round"; i++) { f.t += 1; f.you.busyUntil = 0; f.you.stam = 100; all.push(...KO.fightKey(f, "cross")); }
+    return all;
+  };
+  const real = heard(false), spar = heard(true);
+  assert(real.some(e => e.sound === "grunt") && !real.some(e => e.sound === "hurt"), "he grunts when you hit him, not you");
+  assert(real.some(e => e.fan && e.sound === "cheer_big"), "a knockdown gets a roar");
+  assert(!spar.some(e => e.fan), "nobody watches sparring");
+  for (const e of real.filter(e => e.sound)) assert(SK.SOUND_NAMES.includes(e.sound), e.sound);
 });
 test("fights last longer: the amateur circuit has four rounds", () => {
   assert.strictEqual(KO.CIRCUITS[0].rounds, 4);

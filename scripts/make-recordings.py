@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Combat Man: makes the game's recorded fight sounds (www/sounds/*.wav) from real recordings
-# by Joseph Sardin at BigSoundBank.com, which are CC0 (public domain). It downloads each original
-# WAV, checks its fingerprint, cuts out the hit, and writes uncompressed 24-bit, 48,000 Hz stereo WAV.
+# that are CC0 (public domain): by Joseph Sardin at BigSoundBank.com, and, since 1.10.0, from the USC
+# film school's sound library at archive.org. It reads each original WAV, checks its fingerprint, cuts out the hit, and writes uncompressed 24-bit, 48,000 Hz stereo WAV.
 #   nix-shell -p "python3.withPackages(p: [p.numpy p.scipy p.soundfile])" --run "python3 scripts/make-recordings.py"
 # Originals are kept in a cache folder (default ~/.cache/sona-knockout-originals) so a second run is quick.
-import hashlib, os, sys, urllib.request
+# The BigSoundBank originals must already be in the cache folder: that site asks that programs do not fetch
+# its files, so a person downloads them by hand (the addresses are in www/sounds/SOURCES.md).
+import functools, hashlib, os, sys, urllib.parse, urllib.request
 import numpy as np, soundfile as sf
 from scipy.signal import resample_poly, butter, sosfilt
 
@@ -43,15 +45,41 @@ ORIGINALS = {
     "2456": ("Body fall #5", "e5935eea0693dcc41bf749fd0f51d3049e9e1e37e9f10d4de65b85baea20172b"),
 }
 
+# The USC film school's sound library (1.10.0), CC0 at archive.org: short name: (item, file, sha256 of the original WAV)
+LIBRARY = {
+    "bigpunch": ("Red_Library_Fights", "R19-27-Big Fight Punches.wav", "bed8684b4198ed3677d75ca51162e893a8d06aeba60243fab7e0b50134d5db1e"),
+    "rhythm": ("Red_Library_Fights", "R17-49-Rhythmic Punches.wav", "25931d3735d998e8ea07ebd4fa067c10067e0454a66bdf81da4c70e47f6611da"),
+    "padded": ("Red_Library_Fights", "R17-40-Padded Punches.wav", "a8c643c2cb8fce06fee46047bf027cd792833f7d43c018c6b0db12be73a046d3"),
+    "soft": ("Red_Library_Fights", "R15-20-Padded Hits.wav", "0e4122cad78baf6ea38a056092457219cf34e965624d927bf5dc991112fb362a"),
+    "falls": ("SSE_Library_FIGHT", "BODYFALL/FGHTBf_Two body falls on wood_CS_USC.wav", "d9167ee5d8078e746fc49dea493e43fc97587c8ea221273a3816ed132f56b92a"),
+    "gym": ("SSE_Library_SPORTS", "GYM/SPRTGym_Hitting punching bag_CS_USC.wav", "30457dc29d2e0361f0410f5619dd22c0af971ff67c626a0877c9a74bb8150cbf"),
+    "bodyhits": ("SSE_Library_FIGHT", "IMPACT/FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.wav", "0ac0339fb7cc098381c8f11f2410bb9248316b1e0f69be13af77f733b3801758"),
+    "grunt1": ("SSE_Library_VOICES", "EFFORTS/VOXEfrt_Man Grunts_CS_USC.wav", "7f8163d28b7065c47cb34cc1849ca775d499ac29b9bb508bc624fdc74df34c4b"),
+    "grunt2": ("Red_Library_Voices_Men_2", "R19-16-Male Grunts.wav", "594f575d0f68dd3c41c265cb7882c31cadb4043547d7ac0a4c7b2280b83063e5"),
+    "pain": ("Red_Library_Fights", "R15-29-Man Grunting in Pain.wav", "3b0b955c24b30551b422ebbc08dbc580e228e996582869952b98a8389b04f5c9"),
+    "strain": ("Red_Library_Voices_Men_2", "R26-08-Man Grunts and Strains.wav", "0f1ee75af944c4b96973ea3ac2139ce90664ad9138c433ced76191447827e1e3"),
+    "breath": ("Red_Library_Voices_Men_1", "R15-33-Man Out of Breath.wav", "30db51fd46456181891d00e07fa37b8b340657e073b567e27732dfc59d068376"),
+    "heart": ("SSE_Library_HUMAN", "HEARTBEAT/HMNHart_Human heartbeat_CS_USC.wav", "02450420e47341c2db297799a32e6ac455d799288274588e6afd1828c5e156f5"),
+    "rustle": ("Red_Library_Fights", "R09-56-Rustling Fight.wav", "7c6d913b41b6ab9cd38ce2c1f1879c8ffc8ecec53a17498e96d9f409921d61b9"),
+    "fightcrowd": ("GOLD_TAPE_28_29_30_Crowds", "G29-44-Fight Crowd Yelling.wav", "1f037f334a5a78d0b404aba550454c2a7ce94568ee661faf4c55c352e943d12b"),
+    "giant": ("GOLD_TAPE_28_29_30_Crowds", "G29-38-Giant Crowd Cheering.wav", "8a78ff05b9ae4aefb96c4b1647be45af6dd1b045276bcb1367a434b2f02b9156"),
+    "fightcheer": ("GOLD_TAPE_28_29_30_Crowds", "G28-29-Medium Crowd Cheers at Fight.wav", "46e858573517784bd47bb6d2ed2f98f7c23386d4fb3a43ecb514b02698f59d7c"),
+    "audience": ("GOLD_TAPE_28_29_30_Crowds", "G28-33-Audience Cheers and Applauds.wav", "0094ef1a37487ecc1923ca83bbfdd7d38dfa37173401439f006c48483e1daec1"),
+    "yell": ("GOLD_TAPE_28_29_30_Crowds", "G28-30-Excited Crowd Yelling.wav", "1433b492f75d1490d488d7f018c132977c0a1df7260e319c333beff32ee01029"),
+    "gasps": ("Red_Library_Crowds_Indoor_2", "R27-20-Small Crowd Gasps.wav", "6013ad9e1251de8f5330d5c9e90627b42a19ef048b73680f5b276817a5303e54"),
+}
+
+@functools.lru_cache(None)
 def original(num):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, num + ".wav")
     if not os.path.exists(path):
-        req = urllib.request.Request("https://bigsoundbank.com/UPLOAD/bwf-en/%s.wav" % num, headers={"User-Agent": "Mozilla/5.0"})
+        if num not in LIBRARY: sys.exit("Please download number %s (%s) from bigsoundbank.com as WAV, and save it as %s." % (num, ORIGINALS[num][0], path))
+        req = urllib.request.Request("https://archive.org/download/%s/%s" % (LIBRARY[num][0], urllib.parse.quote(LIBRARY[num][1])), headers={"User-Agent": "game-sounds/1.0"})
         with urllib.request.urlopen(req, timeout=120) as r, open(path + ".part", "wb") as f: f.write(r.read())
         os.rename(path + ".part", path)
-    if hashlib.sha256(open(path, "rb").read()).hexdigest() != ORIGINALS[num][1]:
-        sys.exit("The original %s (%s) is not the one this was made from." % (num, ORIGINALS[num][0]))
+    if hashlib.sha256(open(path, "rb").read()).hexdigest() != (LIBRARY[num][2] if num in LIBRARY else ORIGINALS[num][1]):
+        sys.exit("The original %s is not the one this was made from." % num)
     x, sr = sf.read(path, always_2d=True, dtype="float64")
     if sr != RATE: x = resample_poly(x, RATE // np.gcd(RATE, sr), sr // np.gcd(RATE, sr), axis=0)
     if x.shape[1] == 1: x = np.repeat(x, 2, axis=1)
@@ -108,8 +136,8 @@ def write(name, y):
     sf.write(os.path.join(OUT, name + ".wav"), np.clip(y, -1, 1), RATE, subtype="PCM_24")
     print("%-12s %.2f s" % (name, len(y) / RATE))
 
-def three(name, makers):
-    for i, y in enumerate(makers): write(name + ("" if i == 0 else "_%d" % (i + 1)), y)
+def three(name, makers, first=1):
+    for i, y in enumerate(makers, first): write(name + ("" if i == 1 else "_%d" % i), y)
 
 # Where each hit starts in its original, found by measuring (each file is one hit unless a time is given).
 def hit(num, at, length=0.5, extra=None, loud=0.1, wet=0.18):
@@ -146,20 +174,74 @@ def step(t, pan):
     y = cut("0165", t - 0.01, 0.28, 0.08); return y * np.array([min(1, 1 - pan), min(1, 1 + pan)])
 write("steps", level(room(mix((step(2.945, -0.3), 0, 0.0), (step(3.515, 0.3), -1, 0.2), (step(4.14, -0.3), -2, 0.42),
                               (cut("3447", 0.25, 0.3, 0.1), -10, 0.12)), 0.12), 0.04))
-# The crowd: about 20 seconds of real people, made into a seamless loop, as loud as the old one.
-write("crowd", level(loop(cut("3515", 20.0, 22.0, 0), 2.0), 0.063, whole=True))
-
 # Slams (1.6.0): a whole body thrown onto the mat.
 three("takedown", [level(room(cut(n, t - 0.01, 1.0, 0.3), 0.25), 0.22) for n, t in (("2455", 0.15), ("2456", 0.79), ("2452", 0.83))])
 # Scrambles on the mat: a lighter body fall.
 write("mat", level(room(cut("2453", 0.47, 0.7, 0.25), 0.15), 0.12))
 
+# ---- New in 1.10.0: the USC film school's sound library ----
+def old(y, low=70, top=11000):
+    """Old film and tape: take away the rumble and hum underneath, and the hiss on top."""
+    return lowpass(sosfilt(butter(4, low, "high", fs=RATE, output="sos"), y, axis=0), top)
+
+def bright(y, db, f=1800):
+    """More of the crack on top, so a jab never sounds like a body shot."""
+    return y + sosfilt(butter(2, f, "high", fs=RATE, output="sos"), y, axis=0) * (10 ** (db / 20) - 1)
+
+def after(y, seconds):
+    return np.concatenate([np.zeros((int(seconds * RATE), 2)), y])
+
+def wide(num, left, right, length, fade_out):
+    """A crowd all around you: these recordings are mono, so the left and right ear hear different moments of the same crowd."""
+    a, b = old(cut(num, left, length, fade_out)), old(cut(num, right, length, fade_out))
+    return np.stack([a[:, 0] + 0.35 * b[:, 0], b[:, 0] + 0.35 * a[:, 0]], axis=1)
+
+def swell(y, rise):
+    n = int(rise * RATE); y = y.copy(); y[:n] *= (np.linspace(0, 1, n) ** 1.5)[:, None]; return y
+
+# Three more versions of each punch that lands, so there are six.
+three("hit_jab", [level(room(bright(old(cut("bodyhits", t - 0.012, 0.26), 250), 12, 2400), 0.18), 0.08) for t in (4.49, 16.49, 20.10)], 4)
+three("hit_head", [level(room(bright(old(cut("padded", t - 0.012, 0.34), 110), 11), 0.18), 0.12) for t in (1.46, 4.95, 12.35)], 4)
+three("hit_heavy", [level(room(mix((old(cut("bigpunch", t - 0.02, 0.55, 0.15), 45), 0, 0), (cut("0806", u, 0.3), -6, 0.02)), 0.26), 0.2)
+                    for t, u in ((3.13, 1.11), (5.52, 3.21), (7.99, 2.17))], 4)
+three("hit_body", [level(room(old(cut("soft", t - 0.025, 0.42), 45, 2500), 0.15), 0.2) for t in (6.95, 9.60, 13.38)], 4)
+# More knockdowns: whole bodies falling on a wooden floor.
+three("thud", [level(room(old(cut("falls", t, 0.95, 0.3), 45), 0.3), 0.22) for t in (0.90, 4.28)], 2)
+# He grunts when a big punch or a body shot lands. It starts a moment after the punch.
+three("grunt", [level(room(after(old(cut(n, t, d, 0.08), 90), 0.05), 0.2), 0.10) for n, t, d in
+                (("grunt1", 1.51, 0.3), ("grunt1", 14.02, 0.33), ("grunt1", 6.06, 0.22), ("grunt1", 3.53, 0.2), ("grunt2", 7.14, 0.24), ("grunt2", 3.48, 0.22))])
+# You, when you are hit that hard: a man in pain, closer, with less of the arena.
+three("hurt", [level(room(after(old(cut("pain", t, d, 0.1), 90), 0.05), 0.08), 0.10) for t, d in ((13.50, 0.42), (17.24, 0.48), (5.69, 0.34))])
+# Lifting a man off his feet.
+three("strain", [level(room(old(cut("strain", t, d, 0.1), 90), 0.08), 0.08) for t, d in ((10.44, 0.5), (18.24, 0.42), (48.08, 0.42))])
+# Out of breath.
+three("tired", [level(old(cut("breath", t, d, 0.12), 120), 0.06) for t, d in ((2.22, 0.5), (4.88, 0.42), (6.02, 0.5))])
+# Your heart, when you are hurt: three real beats.
+write("heartbeat", level(old(cut("heart", 0.78, 2.0, 0.15), 35, 1500), 0.16, whole=True))
+# The gym: the trainer's mitts, and a real bag.
+three("mitt", [level(room(old(cut("bodyhits", t - 0.02, 0.28)), 0.1), 0.13) for t in (6.54, 8.08, 25.33)])
+three("bagtap", [level(room(old(cut("gym", t - 0.02, 0.2)), 0.06), 0.10) for t in (3.70, 5.70, 6.66)])
+# Tied up, and pulling loose.
+write("clinch", level(room(old(cut("rustle", 0.58, 0.95, 0.2)), 0.1), 0.05, whole=True))
+write("cloth", level(room(old(cut("rustle", 4.23, 0.5, 0.15)), 0.1), 0.05, whole=True))
+# The crowd answers the fight.
+three("cheer", [level(swell(wide("fightcheer", a, b, 3.2, 1.8), 0.25), 0.09, whole=True) for a, b in ((11.5, 15.0), (20.3, 24.5))])
+three("cheer_big", [level(swell(wide("giant", 5.2, 12.0, 6.0, 3.0), 0.3), 0.14, whole=True),
+                    level(swell(mix((wide("giant", 18.0, 25.0, 6.0, 3.0), 0, 0), (wide("audience", 4.0, 20.0, 6.0, 3.0), -3, 0)), 0.3), 0.14, whole=True)])
+three("ooh", [level(swell(wide2, 0.06), 0.09, whole=True) for wide2 in
+              (np.stack([old(cut("gasps", t, 1.6, 0.9))[:, 0], after(old(cut("gasps", t, 1.6, 0.9)), 0.011)[: int(1.6 * RATE), 0]], axis=1) for t in (28.12, 14.25, 37.42))])
+# The crowd all through the fight: the real people from before, now with a real fight crowd yelling among them.
+write("crowd", level(loop(mix((level(cut("3515", 20.0, 22.0, 0), 0.063, whole=True), 0, 0),
+                              (level(wide("fightcrowd", 4.0, 36.0, 22.0, 0), 0.063, whole=True), -2, 0)), 2.0), 0.063, whole=True))
+
 with open(os.path.join(OUT, "SOURCES.md"), "w") as f:
     f.write("# Where the recorded sounds come from\n\n"
-            "Every recording here was made by Joseph Sardin and shared at BigSoundBank.com under CC0 1.0 (public domain):\n"
-            "https://bigsoundbank.com/licenses.html. scripts/make-recordings.py downloads the originals, checks each one,\n"
+            "Every recording here is shared under CC0 1.0 (public domain). scripts/make-recordings.py checks each original,\n"
             "cuts out the hits, adds a short made-up arena echo to some, and saves uncompressed 24-bit, 48,000 Hz stereo WAV.\n\n")
+    f.write("By Joseph Sardin, BigSoundBank.com (https://bigsoundbank.com/licenses.html):\n\n")
     for num, (title, _) in ORIGINALS.items(): f.write("- #%s %s: https://bigsoundbank.com/UPLOAD/bwf-en/%s.wav\n" % (num, title, num))
+    f.write("\nFrom the USC film school's sound library (USC Cinema and Sunset Editorial collections), archive.org:\n\n")
+    for item, name, _ in LIBRARY.values(): f.write("- %s: https://archive.org/details/%s\n" % (name, item))
     f.write("\nWhich sound comes from which recording is written in scripts/make-recordings.py.\n"
-            "The warning sounds, gym sounds, and music are still made by the game (www/sounds.js).\n")
+            "The warning sounds, the jump rope, and the music are still made by the game (www/sounds.js).\n")
 print("Wrote", OUT)

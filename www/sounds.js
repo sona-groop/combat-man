@@ -246,7 +246,7 @@ var MAKERS = {
   cloth: function () { seed = 173; var b = buf(0.3), bp = bandpass(1800, 1); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, bp(noise()) * Math.sin(Math.PI * t / 0.3) * 0.7, 0); } return b; },
 };
 Object.keys(PUNCH).forEach(function (name, i) {
-  [0, 1, 2].forEach(function (k) {
+  [0, 1, 2, 3, 4, 5].slice(0, name === "block" ? 3 : 6).forEach(function (k) {
     MAKERS[name + (k ? "_" + (k + 1) : "")] = function () { seed = 401 + i * 37 + k * 11; var b = punch(vary(PUNCH[name], k)); return name === "hit_heavy" ? mix(b, ooh(0.9), 0.1) : b; };
   });
 });
@@ -262,31 +262,45 @@ MAKERS.cue_grab = function () { seed = 233; var b = buf(0.6), lp = lowpass(500),
 function sparkle(notes, step, sec) { var b = buf(sec); notes.forEach(function (f, k) { var s0 = Math.floor(k * step * RATE); for (var i = 0; i + s0 < b.l.length; i++) { var t = i / RATE; put(b, s0 + i, (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t * 9)) * Math.exp(-t * 5) * Math.min(1, t * 400) * 0.35, (k % 2 ? 0.4 : -0.4)); } }); return b; }
 MAKERS.prize = function () { return sparkle([1047, 1319, 1568, 2093], 0.08, 1.2); };
 MAKERS.achievement = function () { return sparkle([523, 523, 784, 1047, 1319, 1568, 2093], 0.13, 2.0); };
+// 1.10.0: backups for the new recordings. A voice through two mouth shapes, for the grunts.
+function voice(f0, sec) { var b = buf(sec + 0.05), f1 = bandpass(560, 5), f2 = bandpass(1150, 6), ph = 0, s0 = Math.floor(0.05 * RATE); for (var i = 0; i < sec * RATE; i++) { var t = i / RATE; ph += f0 * (1 - t * 0.6) / RATE; var x = (ph % 1) * 2 - 1 + noise() * 0.35; put(b, s0 + i, (f1(x) + f2(x) * 0.6) * Math.min(1, t / 0.015) * Math.exp(-t * 8), 0); } return b; }
+MAKERS.grunt = function () { seed = 241; return voice(135, 0.25); };
+MAKERS.hurt = function () { seed = 251; return voice(165, 0.4); };
+MAKERS.strain = function () { seed = 257; return voice(110, 0.5); };
+// Sounds with more than one version: the game says the plain name, and version() gives the next one in turn.
+var VERSIONS = { thud: 3, grunt: 6, hurt: 3, strain: 3, tired: 3, mitt: 3, bagtap: 3, cheer: 2, cheer_big: 2, ooh: 3 }, turn = {};
+function versionNames(n) { var l = [n]; for (var k = 2; k <= (VERSIONS[n] || 1); k++) l.push(n + "_" + k); return l; }
+function version(n) { if (!VERSIONS[n]) return n; turn[n] = (turn[n] || 0) % VERSIONS[n] + 1; return turn[n] === 1 ? n : n + "_" + turn[n]; }
+Object.keys(VERSIONS).forEach(function (n) { versionNames(n).slice(1).forEach(function (v) { MAKERS[v] = MAKERS[n]; }); });
 var SOUND_NAMES = Object.keys(MAKERS);
 // Real recordings (1.3.1; misses and footsteps 1.3.2): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
-// (BigSoundBank.com) by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
+// (BigSoundBank.com) and, since 1.10.0, from the USC film school's sound library (archive.org), by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
 // here is only a backup, for when a file cannot be read.
-var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"],
+var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"], /^hit/.test(n) ? [n + "_4", n + "_5", n + "_6"] : []); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"],
   // 1.6.0: slams and the mat, for the throws.
-  ["takedown", "takedown_2", "takedown_3", "mat"]);
+  ["takedown", "takedown_2", "takedown_3", "mat"],
+  // 1.10.0: grunts, breath, heartbeat, the gym, clinches, and the crowd's answers.
+  ["heartbeat", "clinch", "cloth"], Object.keys(VERSIONS).reduce(function (l, n) { return l.concat(versionNames(n)); }, [])).filter(function (n, i, a) { return a.indexOf(n) === i; });
 var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a sharp snap from straight ahead: a jab or right hand is coming, slip or block", cue_hook: "a swoosh from one side: a hook is coming from that side, duck",
   cue_upper: "a rising whoop: an uppercut is coming, lean back", cue_body: "a low thump: a body shot is coming, block", whiff: "a punch misses", block: "a punch hits the gloves",
   hit_jab: "a jab lands", hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
   heartbeat: "you are hurt", clap10: "ten seconds left in the round", bagtap: "the speed bag", rope: "the jump rope", mitt: "a punch on the trainer's mitt",
   cue_grab: "a low growl that jumps up: he is reaching around you to pick you up, duck",
   mat: "a man falls on the canvas", cloth: "arms and gloves pulling loose", takedown: "a throw: a man is slammed onto the canvas",
+  grunt: "a man grunts: your big punch or body shot hurt him", hurt: "a man cries out in pain: you took a hard one", strain: "a man strains: you are lifting him", tired: "heavy breathing: you are out of energy",
+  ooh: "the crowd gasps: a big punch, or you go down", cheer: "the crowd cheers", cheer_big: "a big roar from the crowd: he is down, or the fight is over",
   prize: "you win a prize", achievement: "you reach an achievement" };
 var LEVEL = { crowd: 0.3, cheer: 0.7, cheer_big: 0.9, ooh: 0.45, click: 0.3, bell: 0.8, cue_straight: 0.75, cue_hook: 0.8, cue_upper: 0.75, cue_body: 0.85, whiff: 0.6, block: 0.8,
   hit_jab: 0.8, hit_head: 0.88, hit_heavy: 0.97, hit_body: 0.93, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
   getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55,
   cue_grab: 0.95, mat: 0.9, cloth: 0.45,
-  prize: 0.55, achievement: 0.6, takedown: 0.95 };
+  prize: 0.55, achievement: 0.6, takedown: 0.95, grunt: 0.6, hurt: 0.6, strain: 0.5 };
 function normalize(b, peak) {
   var m = 0; for (var i = 0; i < b.l.length; i++) m = Math.max(m, Math.abs(b.l[i]), Math.abs(b.r[i]));
   if (m > 0) { var k = peak / m; for (var j = 0; j < b.l.length; j++) { b.l[j] *= k; b.r[j] *= k; } }
   return b;
 }
-function make(name) { return normalize((MAKERS[name] || MAKERS.click)(), LEVEL[name] || LEVEL[name.replace(/_[23]$/, "")] || 0.8); }
+function make(name) { return normalize((MAKERS[name] || MAKERS.click)(), LEVEL[name] || LEVEL[name.replace(/_[2-9]$/, "")] || 0.8); }
 LEVEL.bell_end = LEVEL.bell;
 // A rising tone for the heavy bag: pos 0 (low) to 1 (the top).
 function windTone(pos) { var b = buf(0.12), f = 220 * Math.pow(2, pos * 2); for (var i = 0; i < b.l.length; i++) { var t = i / RATE; put(b, i, Math.sin(2 * Math.PI * f * t) * Math.min(1, (0.12 - t) * 40) * (pos >= 0.99 ? 0.4 : 0.25), 0); } return b; }
@@ -298,7 +312,7 @@ function wavBytes(b) {
   for (var i = 0, o = 44; i < n; i++) for (var c = 0; c < 2; c++) { var x = Math.max(-1, Math.min(1, (c ? b.r : b.l)[i])), s = Math.round(x * 8388607); if (s < 0) s += 16777216; out[o++] = s & 255; out[o++] = (s >> 8) & 255; out[o++] = (s >> 16) & 255; }
   return out;
 }
-return { RATE: RATE, SOUND_NAMES: SOUND_NAMES, RECORDED: RECORDED, GUIDE: GUIDE, make: make, windTone: windTone, wavBytes: wavBytes };
+return { RATE: RATE, SOUND_NAMES: SOUND_NAMES, RECORDED: RECORDED, VERSIONS: VERSIONS, version: version, GUIDE: GUIDE, make: make, windTone: windTone, wavBytes: wavBytes };
 }
 var SK = KnockoutSounds();
 if (typeof module !== "undefined") module.exports = SK;

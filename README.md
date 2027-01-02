@@ -167,15 +167,17 @@ arrow settings are on, fighting with just the arrow keys comes first.
   choose each voice in Settings. On Android they are your phone's voices. Or choose, in
   Settings, to have your screen reader's voice call the fight (Linda, Orca on Sona, NVDA,
   JAWS, Narrator, TalkBack), or the computer's own voice.
-- Jabs, head shots, big shots, body shots, blocks and misses each sound different, and each
-  comes in three versions, so no two hits sound alike.
-- The punches, blocks, misses, footsteps, the knockdown thud, the bell and the crowd are real recordings by
-  Joseph Sardin from BigSoundBank.com, shared as CC0 (public domain), cut and saved as
-  uncompressed 24-bit, 48,000 Hz stereo WAV in www/sounds. www/sounds/SOURCES.md lists each
-  one, and scripts/make-recordings.py makes them again from the originals.
-- Every other sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
-  the bell, the warnings, punches to the head and body, blocks and misses, footsteps on the
-  canvas, the crowd, the speed bag, the jump rope, and the music.
+- Jabs, head shots, big shots, body shots, blocks and misses each sound different. Each punch
+  that lands comes in six versions, and blocks and misses in three, so no two hits sound alike.
+- He grunts when a big punch or a body shot hurts him, and you hear your own pain when you take
+  one. The crowd gasps, cheers and roars. That follows the crowd's switch (F4) and volume.
+- 72 sounds are real recordings: the punches, blocks, misses, grunts, heavy breathing, heartbeat,
+  clinches, footsteps, falls, the bell, the mitts, the speed bag and the crowd. They are by Joseph
+  Sardin (BigSoundBank.com) and from the USC film school's sound library (archive.org), shared as
+  CC0 (public domain), cut and saved as uncompressed 24-bit, 48,000 Hz stereo WAV in www/sounds.
+  www/sounds/SOURCES.md lists each one, and scripts/make-recordings.py makes them from the originals.
+- The warnings, the jump rope, the prizes and the music are made by the game, and are uncompressed
+  24-bit, 48,000 Hz stereo WAV too. The warnings are the same as always.
 
 ## Made to be accessible
 

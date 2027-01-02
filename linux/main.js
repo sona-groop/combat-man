@@ -570,7 +570,7 @@ class Win {
   run(evs) {
     this.evCount = (this.evCount || 0) + (evs ? evs.length : 0);
     for (const e of evs) {
-      if (e.sound) this.sounds.play(e.sound, e.vol, e.pan);
+      if (e.sound && (!e.fan || this.S.crowd)) this.sounds.play(SK.version(e.sound), e.fan ? e.vol * this.S.crowdVolume / 40 : e.vol, e.pan);
       if (e.tone !== undefined) this.sounds.tone(e.tone);
       if (e.crowd !== undefined) this.sounds.crowd(this.fight && this.fight.sparring ? 0 : e.crowd);
       if (e.music) this.sounds.music(e.music);

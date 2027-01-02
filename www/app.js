@@ -336,7 +336,7 @@ function tick() {
 }
 function run(evs) {
   for (const e of evs) {
-    if (e.sound) play(e.sound, e.pan, e.vol);
+    if (e.sound && (!e.fan || S.crowd)) play(SK.version(e.sound), e.pan, e.fan ? e.vol * S.crowdVolume / 40 : e.vol);
     if (e.tone !== undefined) windTone(e.tone);
     if (e.crowd !== undefined) crowd(fight && fight.sparring ? 0 : e.crowd);
     if (e.music) music(e.music);

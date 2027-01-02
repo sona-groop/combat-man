@@ -1,8 +1,9 @@
 # Where the recorded sounds come from
 
-Every recording here was made by Joseph Sardin and shared at BigSoundBank.com under CC0 1.0 (public domain):
-https://bigsoundbank.com/licenses.html. scripts/make-recordings.py downloads the originals, checks each one,
+Every recording here is shared under CC0 1.0 (public domain). scripts/make-recordings.py checks each original,
 cuts out the hits, adds a short made-up arena echo to some, and saves uncompressed 24-bit, 48,000 Hz stereo WAV.
+
+By Joseph Sardin, BigSoundBank.com (https://bigsoundbank.com/licenses.html):
 
 - #2459 Punch #4: https://bigsoundbank.com/UPLOAD/bwf-en/2459.wav
 - #2460 Punch #5: https://bigsoundbank.com/UPLOAD/bwf-en/2460.wav
@@ -29,5 +30,28 @@ cuts out the hits, adds a short made-up arena echo to some, and saves uncompress
 - #2455 Body fall #4: https://bigsoundbank.com/UPLOAD/bwf-en/2455.wav
 - #2456 Body fall #5: https://bigsoundbank.com/UPLOAD/bwf-en/2456.wav
 
+From the USC film school's sound library (USC Cinema and Sunset Editorial collections), archive.org:
+
+- R19-27-Big Fight Punches.wav: https://archive.org/details/Red_Library_Fights
+- R17-49-Rhythmic Punches.wav: https://archive.org/details/Red_Library_Fights
+- R17-40-Padded Punches.wav: https://archive.org/details/Red_Library_Fights
+- R15-20-Padded Hits.wav: https://archive.org/details/Red_Library_Fights
+- BODYFALL/FGHTBf_Two body falls on wood_CS_USC.wav: https://archive.org/details/SSE_Library_FIGHT
+- GYM/SPRTGym_Hitting punching bag_CS_USC.wav: https://archive.org/details/SSE_Library_SPORTS
+- IMPACT/FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.wav: https://archive.org/details/SSE_Library_FIGHT
+- EFFORTS/VOXEfrt_Man Grunts_CS_USC.wav: https://archive.org/details/SSE_Library_VOICES
+- R19-16-Male Grunts.wav: https://archive.org/details/Red_Library_Voices_Men_2
+- R15-29-Man Grunting in Pain.wav: https://archive.org/details/Red_Library_Fights
+- R26-08-Man Grunts and Strains.wav: https://archive.org/details/Red_Library_Voices_Men_2
+- R15-33-Man Out of Breath.wav: https://archive.org/details/Red_Library_Voices_Men_1
+- HEARTBEAT/HMNHart_Human heartbeat_CS_USC.wav: https://archive.org/details/SSE_Library_HUMAN
+- R09-56-Rustling Fight.wav: https://archive.org/details/Red_Library_Fights
+- G29-44-Fight Crowd Yelling.wav: https://archive.org/details/GOLD_TAPE_28_29_30_Crowds
+- G29-38-Giant Crowd Cheering.wav: https://archive.org/details/GOLD_TAPE_28_29_30_Crowds
+- G28-29-Medium Crowd Cheers at Fight.wav: https://archive.org/details/GOLD_TAPE_28_29_30_Crowds
+- G28-33-Audience Cheers and Applauds.wav: https://archive.org/details/GOLD_TAPE_28_29_30_Crowds
+- G28-30-Excited Crowd Yelling.wav: https://archive.org/details/GOLD_TAPE_28_29_30_Crowds
+- R27-20-Small Crowd Gasps.wav: https://archive.org/details/Red_Library_Crowds_Indoor_2
+
 Which sound comes from which recording is written in scripts/make-recordings.py.
-The warning sounds, gym sounds, and music are still made by the game (www/sounds.js).
+The warning sounds, the jump rope, and the music are still made by the game (www/sounds.js).
